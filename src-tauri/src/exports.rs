@@ -2,8 +2,10 @@ use serde::Deserialize;
 use std::io::Write;
 use std::process::Command;
 use tauri_plugin_dialog::DialogExt;
-use tempfile::NamedTempFile;
-use uuid::Uuid;
+use tempfile::{Builder, NamedTempFile};
+
+/// How long a printed transcript stays on disk after the viewer opens it.
+const PRINTABLE_LIFETIME: std::time::Duration = std::time::Duration::from_secs(600);
 
 fn escape_html(text: &str) -> String {
     let mut output = String::with_capacity(text.len());
@@ -30,6 +32,23 @@ fn printable_html(text: &str) -> String {
     )
 }
 
+/// Write the printable page to a private temporary file.
+///
+/// `tempfile` creates the file with an owner-only mode on Unix and inherits the
+/// per-user temporary directory's access control on Windows, so another local
+/// account cannot read the transcript while it waits for the viewer.
+fn write_printable_page(text: &str) -> Result<NamedTempFile, String> {
+    let mut page = Builder::new()
+        .prefix("switchyard-transcript-")
+        .suffix(".html")
+        .tempfile_in(std::env::temp_dir())
+        .map_err(|err| format!("Could not write the printable transcript: {err}"))?;
+    page.write_all(printable_html(text).as_bytes())
+        .and_then(|()| page.flush())
+        .map_err(|err| format!("Could not write the printable transcript: {err}"))?;
+    Ok(page)
+}
+
 /// Write the transcript to a printable page and hand it to the OS viewer.
 #[tauri::command]
 pub async fn open_printable(text: String) -> Result<bool, String> {
@@ -37,18 +56,27 @@ pub async fn open_printable(text: String) -> Result<bool, String> {
         return Err("This transcript exceeds 20 MB. Save it instead.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let path = std::env::temp_dir().join(format!("switchyard-transcript-{}.html", Uuid::new_v4()));
-        std::fs::write(&path, printable_html(&text))
-            .map_err(|err| format!("Could not write the printable transcript: {err}"))?;
+        let page = write_printable_page(&text)?;
+        let path = page.path().to_path_buf();
         #[cfg(windows)]
-        let opened = Command::new("cmd").arg("/C").arg("start").arg("").arg(&path).spawn();
+        let opened = Command::new("cmd")
+            .arg("/C")
+            .arg("start")
+            .arg("")
+            .arg(&path)
+            .spawn();
         #[cfg(target_os = "macos")]
         let opened = Command::new("open").arg(&path).spawn();
         #[cfg(all(unix, not(target_os = "macos")))]
         let opened = Command::new("xdg-open").arg(&path).spawn();
-        opened
-            .map(|_| true)
-            .map_err(|err| format!("Could not open the printable transcript: {err}"))
+        opened.map_err(|err| format!("Could not open the printable transcript: {err}"))?;
+        // The page is deleted when its handle drops, so keep it until the
+        // viewer has had time to read it, then remove it.
+        std::thread::spawn(move || {
+            std::thread::sleep(PRINTABLE_LIFETIME);
+            drop(page);
+        });
+        Ok(true)
     })
     .await
     .map_err(|_| "Could not prepare the printable transcript.".to_string())?
@@ -107,6 +135,27 @@ pub async fn save_text(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn printable_pages_are_written_to_a_private_file() {
+        let page = write_printable_page("show version").unwrap();
+        let name = page
+            .path()
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        assert!(name.starts_with("switchyard-transcript-"));
+        let html = std::fs::read_to_string(page.path()).unwrap();
+        assert!(html.contains("show version"));
+        assert_eq!(page.path().extension().unwrap(), "html");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(page.path()).unwrap().permissions().mode();
+            assert_eq!(mode & 0o077, 0, "the transcript must stay owner-only");
+        }
+    }
 
     #[test]
     fn printable_pages_escape_markup_from_terminal_output() {

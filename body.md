@@ -29,3 +29,5 @@
 - The AI review now reads the pull request's earlier reviews and the maintainers' replies to them, so a finding that has already been answered or fixed is not raised again on the next commit.
 - Re-running a release candidate now discards any leftover draft and recreates it at the commit being released, so it self-heals instead of needing a manual delete; the asset check tolerates GitHub's asset-name normalization and verifies the asset count.
 - The Updates dialog's **Release page** button now opens the installed version's release page when you are already up to date, instead of staying disabled because no newer version was found.
+- Printing a transcript now writes it to an owner-only file and removes it about ten minutes after the viewer opens it, instead of leaving readable terminal output in shared temporary storage.
+- Session logging with timestamps now writes very long lines in chunks instead of holding them in memory, so a device that streams output without line breaks can no longer exhaust the app's memory.

@@ -50,7 +50,7 @@ The status bar shows the installed version in the bottom-right corner. Select it
 - **Tools → Start session log** records terminal output on demand. Select **Log file** in the status bar to see its path. Logs can contain commands or sensitive values echoed by the remote terminal.
 - **Command window** sends typed text or a saved command to the active session, the visible sessions, or every open session. It keeps a local history of what was sent.
 - **Button bar** holds reusable buttons that send text to a chosen scope. Add, edit, or remove buttons from the button bar editor.
-- **Tools → Print transcript** opens the active transcript as a printable page in your default viewer.
+- **Tools → Print transcript** opens the active transcript as a printable page in your default viewer. The page is written to a file only your account can read and is removed about ten minutes after it opens.
 - **Tools → Keyword highlighting** keeps named keyword sets. Enabled sets colour matched text in every open terminal; each rule can set a colour, bold, reverse video, underline, blink, case sensitivity, and whether it is a regular expression. **Import .ini file** reads a keyword list from a `.ini` file, including its colours, styles, and regular expressions.
 - **Tools → Known hosts** lists `~/.ssh/known_hosts` with key type and SHA-256 fingerprint, and can remove an entry. Removal leaves an audit comment instead of silently dropping the line.
 
