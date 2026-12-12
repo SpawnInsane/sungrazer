@@ -45,12 +45,27 @@ pub struct Endpoint {
 }
 
 /// Logon automation: an optional first command plus expect/send steps.
-#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct LogonActions {
     pub initial_command: String,
     pub send_initial_carriage_return: bool,
     pub expect_send: Vec<ExpectSend>,
+    /// Stored automation runs only when the operator has enabled it. Imported
+    /// profiles are saved disabled so a file cannot type into a connection
+    /// before the operator reviews the actions.
+    pub enabled: bool,
+}
+
+impl Default for LogonActions {
+    fn default() -> Self {
+        Self {
+            initial_command: String::new(),
+            send_initial_carriage_return: false,
+            expect_send: Vec::new(),
+            enabled: true,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -243,6 +258,19 @@ impl SessionKind {
 }
 
 impl Endpoint {
+    /// Imported automation is stored inert until the operator reviews it.
+    pub(crate) fn disable_logon_automation(&mut self) {
+        self.logon.enabled = false;
+    }
+
+    pub(crate) fn logon_automation_enabled(&self) -> bool {
+        self.logon.enabled
+    }
+
+    pub(crate) fn logon_actions(&self) -> &LogonActions {
+        &self.logon
+    }
+
     pub fn validated(mut self) -> Result<Self, String> {
         self.host = normalize_host(&self.host);
         if !is_valid_host(&self.host) {

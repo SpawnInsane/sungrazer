@@ -20,6 +20,11 @@ const OPT_NAWS: u8 = 31;
 const TTYPE_IS: u8 = 0;
 const TTYPE_SEND: u8 = 1;
 
+/// Longest subnegotiation frame the codec will retain (IAC SB ... IAC SE).
+/// Real frames are a few bytes; anything larger is discarded so a peer cannot
+/// grow process memory with incomplete negotiation.
+const MAX_SUB_NEGOTIATION: usize = 4096;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum State {
     Data,
@@ -113,13 +118,15 @@ impl TelnetCodec {
             State::Sub => {
                 if byte == IAC {
                     self.state = State::SubIac;
-                } else {
+                } else if self.sub.len() < MAX_SUB_NEGOTIATION {
                     self.sub.push(byte);
                 }
             }
             State::SubIac => match byte {
                 IAC => {
-                    self.sub.push(IAC);
+                    if self.sub.len() < MAX_SUB_NEGOTIATION {
+                        self.sub.push(IAC);
+                    }
                     self.state = State::Sub;
                 }
                 SE => {
@@ -241,6 +248,21 @@ mod tests {
         assert!(codec.feed(&[DO]).is_empty());
         assert!(codec.feed(&[OPT_TTYPE]).is_empty());
         assert_eq!(codec.take_responses(), vec![IAC, WILL, OPT_TTYPE]);
+    }
+
+    #[test]
+    fn bounds_oversized_subnegotiation_frames() {
+        let mut codec = TelnetCodec::new("xterm", 80, 24);
+        let _ = codec.take_responses();
+        let mut frame = vec![IAC, SB, OPT_TTYPE];
+        frame.extend(std::iter::repeat(b'A').take(100_000));
+        frame.extend_from_slice(&[IAC, SE]);
+        codec.feed(&frame);
+        // Only the configured frame budget is retained, never the whole stream.
+        assert_eq!(codec.sub.len(), MAX_SUB_NEGOTIATION);
+        assert!(codec.take_responses().is_empty());
+        // Parsing continues normally after the oversized frame.
+        assert_eq!(codec.feed(b"show version"), b"show version");
     }
 
     #[test]

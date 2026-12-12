@@ -14,12 +14,19 @@ export interface LogonActions {
   initialCommand: string;
   sendInitialCarriageReturn: boolean;
   expectSend: ExpectSendStep[];
+  /**
+   * Automation runs only when enabled. Imported devices are stored disabled
+   * until the operator reviews the actions; older saved devices default to
+   * enabled when the field is absent.
+   */
+  enabled?: boolean;
 }
 
 export const emptyLogonActions = (): LogonActions => ({
   initialCommand: "",
   sendInitialCarriageReturn: false,
   expectSend: [],
+  enabled: true,
 });
 
 export interface RunnerOptions {

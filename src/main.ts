@@ -274,6 +274,7 @@ function showDialog(
   (form.elements.namedItem("initialCommand") as HTMLInputElement).value = logon.initialCommand;
   (form.elements.namedItem("sendInitialCarriageReturn") as HTMLInputElement).checked = logon.sendInitialCarriageReturn;
   (form.elements.namedItem("expectSend") as HTMLTextAreaElement).value = formatExpectSend(logon.expectSend);
+  (form.elements.namedItem("logonEnabled") as HTMLInputElement).checked = logon.enabled !== false;
   const logging = profile?.logging ?? defaultLogSettings();
   (form.elements.namedItem("logMode") as HTMLSelectElement).value = logging.mode;
   (form.elements.namedItem("logFilename") as HTMLInputElement).value = logging.filename;
@@ -332,6 +333,7 @@ function readLogonFields(fields: FormData): LogonActions {
     initialCommand: String(fields.get("initialCommand") ?? "").trim(),
     sendInitialCarriageReturn: fields.has("sendInitialCarriageReturn"),
     expectSend: parsed.steps,
+    enabled: fields.has("logonEnabled"),
   };
 }
 
@@ -887,8 +889,14 @@ function openSession(endpoint: Endpoint | null, name: string, kind: SessionKind 
         renderSessionStatus();
       }
     });
-    if (endpoint?.logon && (endpoint.logon.expectSend.length || endpoint.logon.initialCommand || endpoint.logon.sendInitialCarriageReturn)) {
-      startLogon(session, endpoint.logon);
+    const logon = endpoint?.logon;
+    const hasLogon = Boolean(logon && (logon.expectSend.length || logon.initialCommand || logon.sendInitialCarriageReturn));
+    if (logon && hasLogon) {
+      if (logon.enabled === false) {
+        session.terminal.writeln("\r\n[Switchyard] Logon actions for this device are disabled. Review them in Edit device to enable automation.");
+      } else {
+        startLogon(session, logon);
+      }
     }
     if (session.logSettings.startOnConnect) void beginLogging(session);
   }).catch((error: unknown) => {
@@ -1512,7 +1520,12 @@ function askExportPassphrase(locked: number, wrong: boolean): Promise<string | n
   });
 }
 
-async function collectLoginIds(logins: SettingsLogin[]): Promise<(string | null)[]> {
+async function exportFingerprint(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function collectLoginIds(logins: SettingsLogin[], source: string): Promise<(string | null)[]> {
   const ids: (string | null)[] = logins.map(() => null);
   // Only logins that carry a password can be stored; retry just the ones the
   // passphrase could not unlock so an earlier success is never re-decrypted.
@@ -1520,7 +1533,7 @@ async function collectLoginIds(logins: SettingsLogin[]): Promise<(string | null)
   let passphrase = "";
   let wrong = false;
   while (pending.length) {
-    const result = await desktop.importSettingsLogins(passphrase, pending.map((index) => logins[index]));
+    const result = await desktop.importSettingsLogins(passphrase, pending.map((index) => ({ ...logins[index], source })));
     pending.forEach((index, slot) => {
       ids[index] = result.ids[slot] ?? null;
     });
@@ -1540,8 +1553,9 @@ importFile.addEventListener("change", async () => {
   if (!file) return;
   try {
     if (file.size > 32 * 1024 * 1024) throw new Error("Choose a device backup or settings export under 32 MB.");
-    const { devices, logins, bindings } = parseDevices(await file.text(), file.name);
-    const ids = await collectLoginIds(logins);
+    const text = await file.text();
+    const { devices, logins, bindings } = parseDevices(text, file.name);
+    const ids = await collectLoginIds(logins, await exportFingerprint(text));
     const slots = new Map(logins.map((login, index) => [login.key, ids[index] ?? null]));
     devices.forEach((device, index) => {
       const key = bindings[index];
