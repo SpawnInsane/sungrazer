@@ -27,6 +27,8 @@ import { bindKnownHosts } from "./known-hosts";
 import { defaultLogSettings } from "./desktop";
 import type { LogSettings } from "./desktop";
 import { protocolInfo } from "./protocols";
+import { importLabel, importPercent, ringOffset, type ImportStage } from "./import-progress";
+import { importLogins } from "./import-logins";
 
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 for (const item of document.querySelectorAll<HTMLElement>("[data-icon]")) {
@@ -1465,6 +1467,91 @@ element("export-devices").addEventListener("click", () => {
 const importFile = element<HTMLInputElement>("import-file");
 element("import-devices").addEventListener("click", () => importFile.click());
 
+// ---- Import progress ----------------------------------------------------
+const importDialog = element<HTMLDialogElement>("import-progress-dialog");
+const importRing = document.getElementById("import-ring-value") as unknown as SVGCircleElement;
+const importRingBox = element("import-ring");
+const importPercentText = element("import-percent");
+const importStageText = element("import-stage");
+const importRingCircumference = 2 * Math.PI * Number(importRing.getAttribute("r") ?? 40);
+/** Don't flash a window for an import that finishes in a blink. */
+const importProgressDelay = 220;
+/** Logins per credential-store call: fine enough that the ring keeps moving. */
+const importBatchSize = 10;
+const passphraseWaitLabel = "Waiting for the export passphrase…";
+
+importRing.setAttribute("stroke-dasharray", `${importRingCircumference}`);
+importRing.setAttribute("stroke-dashoffset", `${importRingCircumference}`);
+// The import keeps running behind the window, so it cannot be dismissed.
+importDialog.addEventListener("cancel", (event) => event.preventDefault());
+
+let importProgressTimer = 0;
+let importProgressOpen = false;
+
+function paintImportProgress(stage: ImportStage, done = 1, total = 1, label?: string) {
+  const percent = importPercent(stage, done, total);
+  importPercentText.textContent = `${percent}%`;
+  importRing.setAttribute("stroke-dashoffset", `${ringOffset(percent, importRingCircumference)}`);
+  importRingBox.setAttribute("aria-valuenow", `${percent}`);
+  importStageText.textContent = label ?? importLabel(stage, done, total);
+}
+
+/**
+ * Show the ring window once the import has been running long enough to be
+ * worth a window, and keep painting it as each stage advances.
+ */
+function reportImportProgress(stage: ImportStage, done = 1, total = 1) {
+  paintImportProgress(stage, done, total);
+  if (importProgressOpen || importProgressTimer) return;
+  importProgressTimer = window.setTimeout(() => {
+    importProgressTimer = 0;
+    // Never stack over the passphrase prompt the import may have opened.
+    if (importDialog.open || document.querySelector("dialog[open]")) return;
+    importDialog.showModal();
+    importProgressOpen = true;
+  }, importProgressDelay);
+}
+
+function closeImportProgress() {
+  window.clearTimeout(importProgressTimer);
+  importProgressTimer = 0;
+  importProgressOpen = false;
+  if (importDialog.open) importDialog.close();
+}
+
+/** Let the browser draw, so a long synchronous step shows its label first. */
+function nextPaint() {
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    // A backgrounded window stops animation frames, so never wait on them alone.
+    window.setTimeout(finish, 120);
+    requestAnimationFrame(() => requestAnimationFrame(finish));
+  });
+}
+
+/** Read the chosen file in chunks so the ring moves while a large export loads. */
+async function readImportFile(file: File, onProgress: (read: number, total: number) => void) {
+  if (typeof file.stream !== "function") return file.text();
+  const reader = file.stream().getReader();
+  const decoder = new TextDecoder();
+  const chunks: string[] = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    received += value.byteLength;
+    chunks.push(decoder.decode(value, { stream: true }));
+    onProgress(received, file.size);
+  }
+  chunks.push(decoder.decode());
+  return chunks.join("");
+}
+
 /**
  * Settings exports encrypt saved passwords with the export's configuration passphrase
  * (usually none). Ask for it only when the import could not read a password.
@@ -1512,26 +1599,18 @@ function askExportPassphrase(locked: number, wrong: boolean): Promise<string | n
   });
 }
 
-async function collectLoginIds(logins: SettingsLogin[]): Promise<(string | null)[]> {
-  const ids: (string | null)[] = logins.map(() => null);
-  // Only logins that carry a password can be stored; retry just the ones the
-  // passphrase could not unlock so an earlier success is never re-decrypted.
-  let pending = logins.flatMap((login, index) => (login.secret ? [index] : []));
-  let passphrase = "";
-  let wrong = false;
-  while (pending.length) {
-    const result = await desktop.importSettingsLogins(passphrase, pending.map((index) => logins[index]));
-    pending.forEach((index, slot) => {
-      ids[index] = result.ids[slot] ?? null;
-    });
-    if (!result.locked) break;
-    const entered = await askExportPassphrase(result.locked, wrong);
-    if (entered === null) break;
-    passphrase = entered;
-    wrong = true;
-    pending = pending.filter((index) => ids[index] === null);
-  }
-  return ids;
+/**
+ * Store the export's saved logins in batches, keeping the ring's login stage in
+ * step and pausing it for the passphrase prompt when a password stays locked.
+ */
+function collectLoginIds(logins: SettingsLogin[]): Promise<(string | null)[]> {
+  return importLogins(logins, {
+    batchSize: importBatchSize,
+    store: (passphrase, batch) => desktop.importSettingsLogins(passphrase, batch),
+    ask: (locked, wrong) => askExportPassphrase(locked, wrong),
+    onAdvance: (done, total) => reportImportProgress("logins", done, total),
+    onWait: () => paintImportProgress("logins", 1, 1, passphraseWaitLabel),
+  });
 }
 
 importFile.addEventListener("change", async () => {
@@ -1540,8 +1619,18 @@ importFile.addEventListener("change", async () => {
   if (!file) return;
   try {
     if (file.size > 32 * 1024 * 1024) throw new Error("Choose a device backup or settings export under 32 MB.");
-    const { devices, logins, bindings } = parseDevices(await file.text(), file.name);
-    const ids = await collectLoginIds(logins);
+    reportImportProgress("reading", 0, Math.max(file.size, 1));
+    const text = await readImportFile(file, (read, total) => reportImportProgress("reading", read, Math.max(total, 1)));
+    reportImportProgress("parsing");
+    await nextPaint();
+    const { devices, logins, bindings } = parseDevices(text, file.name);
+    let ids: (string | null)[] = [];
+    if (logins.length) {
+      const stored = logins.filter((login) => login.secret).length;
+      reportImportProgress("logins", 0, Math.max(stored, 1));
+      ids = await collectLoginIds(logins);
+    }
+    reportImportProgress("logins", 1, 1);
     const slots = new Map(logins.map((login, index) => [login.key, ids[index] ?? null]));
     devices.forEach((device, index) => {
       const key = bindings[index];
@@ -1549,6 +1638,7 @@ importFile.addEventListener("change", async () => {
       const id = slots.get(key) ?? null;
       if (id) device.credentialId = id;
     });
+    reportImportProgress("devices", 0, Math.max(devices.length, 1));
     const before = profiles.length;
     setProfiles(await desktop.importProfiles(devices));
     renderDevices();
@@ -1559,8 +1649,13 @@ importFile.addEventListener("change", async () => {
       ? ` and ${imported} ${imported === 1 ? "login" : "logins"}${left ? ` (${left} password${left === 1 ? "" : "s"} left out)` : ""}.`
       : ".";
     message(`Imported ${added} ${added === 1 ? "device" : "devices"}${suffix}`);
+    paintImportProgress("devices", 1, 1, "Import complete");
+    // Let the full ring read as finished before the window goes away.
+    if (importProgressOpen) await new Promise((resolve) => window.setTimeout(resolve, 260));
   } catch (error) {
     message(`Import failed. ${errorMessage(error)}`);
+  } finally {
+    closeImportProgress();
   }
 });
 
