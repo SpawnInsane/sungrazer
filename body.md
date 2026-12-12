@@ -34,3 +34,5 @@
 - The branch-flow check now runs from the default branch and reads the base commit, so a pull request cannot change the rule that decides whether it is allowed to merge.
 - Re-running the AI review for an unchanged commit keeps the earlier result instead of reporting success after a changes-requested review.
 - Telnet negotiation is capped at 4 KiB per frame, so a misbehaving device cannot exhaust the app's memory with an endless negotiation message.
+- Printing a transcript now writes it to a private file in the app's cache folder and removes it about ten minutes after the viewer opens it, and a page left behind by an earlier run is cleared the next time you print, instead of leaving readable terminal output in shared temporary storage.
+- Session logging with timestamps now writes very long lines in chunks instead of holding them in memory, so a device that streams output without line breaks can no longer exhaust the app's memory.
