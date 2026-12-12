@@ -32,6 +32,13 @@ pub struct Credential {
     username: String,
     #[serde(default)]
     scope: CredentialScope,
+    /// Settings export that created this entry (content fingerprint), so a
+    /// repeated import refreshes only its own logins. Manual saves clear it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    import_source: Option<String>,
+    /// Export-internal reference of the login inside that source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    import_key: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -116,7 +123,7 @@ impl Vault {
     }
 
     fn save(&self, id: Option<Uuid>, fields: CredentialFields) -> Result<Vec<Credential>, String> {
-        self.upsert(id, fields, None)
+        self.upsert(id, fields, None, None)
     }
 
     /// An explicit scope comes from an import, which decides from the export
@@ -127,6 +134,7 @@ impl Vault {
         id: Option<Uuid>,
         fields: CredentialFields,
         scope: Option<CredentialScope>,
+        origin: Option<(String, String)>,
     ) -> Result<Vec<Credential>, String> {
         let password = fields.password.map(Zeroizing::new);
         let name = fields.name.trim().to_owned();
@@ -147,11 +155,17 @@ impl Vault {
 
         let _lock = self.transaction()?;
         let mut entries = self.read()?;
+        let (import_source, import_key) = match origin {
+            Some((source, key)) => (Some(source), Some(key)),
+            None => (None, None),
+        };
         let mut item = Credential {
             id: id.unwrap_or_else(Uuid::new_v4),
             name,
             username,
             scope: scope.unwrap_or_default(),
+            import_source,
+            import_key,
         };
         if let Some(id) = id {
             let saved = entries
@@ -245,21 +259,35 @@ impl Vault {
         Ok(self.read()?.into_iter().map(|entry| entry.id).collect())
     }
 
-    /// Insert the login a settings export carried, or refresh the password of the
-    /// login with the same name and user so repeated imports stay idempotent.
+    /// Insert the login a settings export carried. A repeated import refreshes
+    /// the password only for an entry created from the same export content and
+    /// the same export-internal login key; anything else becomes a new object,
+    /// so an import can never replace an unrelated saved login.
     pub fn import_login(
         &self,
+        key: &str,
+        source: &str,
         name: &str,
         username: &str,
         password: &Zeroizing<String>,
         scope: CredentialScope,
     ) -> Result<Uuid, String> {
+        let key = key.trim();
+        let source = source.trim();
+        if key.is_empty() || source.is_empty() {
+            return Err("The settings export is missing the login's identity.".into());
+        }
+        if key.chars().count() > 300 || source.chars().count() > 300 {
+            return Err("The settings export carries an unusable login identity.".into());
+        }
         let (existing, label) = {
             let _lock = self.transaction()?;
             let entries = self.read()?;
             let trimmed = name.trim();
             match entries.iter().find(|entry| {
-                entry.name.eq_ignore_ascii_case(trimmed) && entry.username == username
+                entry.import_source.as_deref() == Some(source)
+                    && entry.import_key.as_deref() == Some(key)
+                    && entry.username == username
             }) {
                 Some(found) => (Some(found.id), found.name.clone()),
                 None => (None, free_label(&entries, trimmed, username)),
@@ -273,10 +301,15 @@ impl Vault {
                 password: Some(password.as_str().to_owned()),
             },
             Some(scope),
+            Some((source.to_owned(), key.to_owned())),
         )?;
         entries
             .iter()
-            .find(|entry| entry.name == label && entry.username == username)
+            .find(|entry| {
+                entry.import_source.as_deref() == Some(source)
+                    && entry.import_key.as_deref() == Some(key)
+                    && entry.username == username
+            })
             .map(|entry| entry.id)
             .ok_or_else(|| "The imported login could not be stored.".to_string())
     }
@@ -398,6 +431,8 @@ mod tests {
             name: "Core switch".into(),
             username: "netops".into(),
             scope: CredentialScope::Shared,
+            import_source: None,
+            import_key: None,
         };
         vault.write(&[credential]).unwrap();
         let raw: Vec<serde_json::Value> =
@@ -419,11 +454,20 @@ mod tests {
         let vault = Vault::new(directory.path().to_path_buf());
         let password = Zeroizing::new("first-secret".to_string());
         let first = vault
-            .import_login("Site login", "netops", &password, CredentialScope::Shared)
+            .import_login(
+                "credential:site login",
+                "export-a",
+                "Site login",
+                "netops",
+                &password,
+                CredentialScope::Shared,
+            )
             .unwrap();
         // Importing the same export again refreshes the password in place.
         let again = vault
             .import_login(
+                "credential:site login",
+                "export-a",
                 "Site login",
                 "netops",
                 &Zeroizing::new("second-secret".to_string()),
@@ -435,7 +479,14 @@ mod tests {
 
         // A different user under the same export name keeps its own entry.
         let other = vault
-            .import_login("Site login", "admin", &password, CredentialScope::Shared)
+            .import_login(
+                "credential:site login",
+                "export-a",
+                "Site login",
+                "admin",
+                &password,
+                CredentialScope::Shared,
+            )
             .unwrap();
         assert_ne!(other, first);
         let entries = vault.read().unwrap();
@@ -445,12 +496,130 @@ mod tests {
     }
 
     #[test]
+    fn a_foreign_import_never_replaces_an_existing_login() {
+        let directory = tempfile::tempdir().unwrap();
+        let vault = Vault::new(directory.path().to_path_buf());
+        let saved = vault
+            .save(
+                None,
+                CredentialFields {
+                    name: "Site login".into(),
+                    username: "netops".into(),
+                    password: Some("local-secret".into()),
+                },
+            )
+            .unwrap();
+        let local = saved[0].id;
+
+        // A crafted export reuses the same label and username but comes from a
+        // different source, so it must become a separate object.
+        let imported = vault
+            .import_login(
+                "credential:site login",
+                "export-b",
+                "Site login",
+                "netops",
+                &Zeroizing::new("attacker-secret".to_string()),
+                CredentialScope::Shared,
+            )
+            .unwrap();
+        assert_ne!(imported, local);
+        let entries = vault.read().unwrap();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(
+            entries.iter().find(|entry| entry.id == local).unwrap().name,
+            "Site login"
+        );
+        assert_eq!(
+            entries
+                .iter()
+                .find(|entry| entry.id == imported)
+                .unwrap()
+                .name,
+            "Site login (2)"
+        );
+        drop(entries);
+        assert_eq!(
+            get_password(&key(local).unwrap()).unwrap().as_str(),
+            "local-secret",
+            "the local password is never replaced"
+        );
+
+        // Re-importing the same export refreshes only its own entry.
+        let again = vault
+            .import_login(
+                "credential:site login",
+                "export-b",
+                "Site login",
+                "netops",
+                &Zeroizing::new("another-secret".to_string()),
+                CredentialScope::Shared,
+            )
+            .unwrap();
+        assert_eq!(again, imported);
+        assert_eq!(vault.read().unwrap().len(), 2);
+        assert_eq!(get_password(&key(local).unwrap()).unwrap().as_str(), "local-secret");
+    }
+
+    #[test]
+    fn manual_edits_stop_later_imports_from_adopting_a_login() {
+        let directory = tempfile::tempdir().unwrap();
+        let vault = Vault::new(directory.path().to_path_buf());
+        let imported = vault
+            .import_login(
+                "credential:site login",
+                "export-a",
+                "Site login",
+                "netops",
+                &Zeroizing::new("imported-secret".to_string()),
+                CredentialScope::Shared,
+            )
+            .unwrap();
+        // The operator edits the imported login by hand.
+        vault
+            .save(
+                Some(imported),
+                CredentialFields {
+                    name: "Site login".into(),
+                    username: "netops".into(),
+                    password: Some("edited-secret".into()),
+                },
+            )
+            .unwrap();
+        // The same export no longer owns that entry, so it creates a new object
+        // instead of replacing the edited credential.
+        let again = vault
+            .import_login(
+                "credential:site login",
+                "export-a",
+                "Site login",
+                "netops",
+                &Zeroizing::new("imported-secret".to_string()),
+                CredentialScope::Shared,
+            )
+            .unwrap();
+        assert_ne!(again, imported);
+        assert_eq!(vault.read().unwrap().len(), 2);
+        assert_eq!(
+            get_password(&key(imported).unwrap()).unwrap().as_str(),
+            "edited-secret"
+        );
+    }
+
+    #[test]
     fn imported_logins_belong_to_their_sessions() {
         let directory = tempfile::tempdir().unwrap();
         let vault = Vault::new(directory.path().to_path_buf());
         let password = Zeroizing::new("secret".to_string());
         let id = vault
-            .import_login("Lab", "netops", &password, CredentialScope::Session)
+            .import_login(
+                "session:lab",
+                "export-a",
+                "Lab",
+                "netops",
+                &password,
+                CredentialScope::Session,
+            )
             .unwrap();
         assert_eq!(vault.read().unwrap()[0].scope, CredentialScope::Session);
 
@@ -471,7 +640,14 @@ mod tests {
         // A login from the export's Credentials store is shared: it survives
         // pruning even while no saved device points at it.
         let shared_login = vault
-            .import_login("Site login", "netops", &password, CredentialScope::Shared)
+            .import_login(
+                "credential:site login",
+                "export-a",
+                "Site login",
+                "netops",
+                &password,
+                CredentialScope::Shared,
+            )
             .unwrap();
         vault.prune(&HashSet::new()).unwrap();
         let entries = vault.read().unwrap();
@@ -481,7 +657,14 @@ mod tests {
 
         // A password one session saved for itself stays with the session.
         let single = vault
-            .import_login("Branch rack", "netops", &password, CredentialScope::Session)
+            .import_login(
+                "session:branch rack",
+                "export-a",
+                "Branch rack",
+                "netops",
+                &password,
+                CredentialScope::Session,
+            )
             .unwrap();
         vault.prune(&HashSet::new()).unwrap();
         let entries = vault.read().unwrap();
@@ -499,17 +682,38 @@ mod tests {
         // An earlier import filed everything as session-only; re-importing the
         // same export now puts the shared credential back in the vault.
         let first = vault
-            .import_login("Site login", "netops", &password, CredentialScope::Session)
+            .import_login(
+                "credential:site login",
+                "export-a",
+                "Site login",
+                "netops",
+                &password,
+                CredentialScope::Session,
+            )
             .unwrap();
         let promoted = vault
-            .import_login("Site login", "netops", &password, CredentialScope::Shared)
+            .import_login(
+                "credential:site login",
+                "export-a",
+                "Site login",
+                "netops",
+                &password,
+                CredentialScope::Shared,
+            )
             .unwrap();
         assert_eq!(first, promoted);
         assert_eq!(vault.read().unwrap()[0].scope, CredentialScope::Shared);
 
         // The reverse import also wins: the export decides the scope.
         let demoted = vault
-            .import_login("Site login", "netops", &password, CredentialScope::Session)
+            .import_login(
+                "credential:site login",
+                "export-a",
+                "Site login",
+                "netops",
+                &password,
+                CredentialScope::Session,
+            )
             .unwrap();
         assert_eq!(demoted, first);
         assert_eq!(vault.read().unwrap()[0].scope, CredentialScope::Session);
@@ -534,6 +738,8 @@ mod tests {
         let vault = Vault::new(directory.path().to_path_buf());
         let id = vault
             .import_login(
+                "session:unknown",
+                "export-a",
                 "",
                 "netops",
                 &Zeroizing::new("secret".to_string()),

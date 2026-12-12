@@ -47,6 +47,8 @@ export interface LogonActions {
   initialCommand: string;
   sendInitialCarriageReturn: boolean;
   expectSend: ExpectSend[];
+  /** Automation runs only when enabled; imported devices start disabled. */
+  enabled?: boolean;
 }
 
 export type LogMode = "raw" | "screen";
@@ -119,6 +121,10 @@ export interface ExportedLogin {
   secret: string;
   /** True when the export's shared Credentials store defines this login. */
   shared: boolean;
+  /** Export-internal reference that identifies this login. */
+  key: string;
+  /** Fingerprint of the export file, so re-importing it stays idempotent. */
+  source?: string;
 }
 
 export interface LoginImport {

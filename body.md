@@ -29,3 +29,8 @@
 - The AI review now reads the pull request's earlier reviews and the maintainers' replies to them, so a finding that has already been answered or fixed is not raised again on the next commit.
 - Re-running a release candidate now discards any leftover draft and recreates it at the commit being released, so it self-heals instead of needing a manual delete; the asset check tolerates GitHub's asset-name normalization and verifies the asset count.
 - The Updates dialog's **Release page** button now opens the installed version's release page when you are already up to date, instead of staying disabled because no newer version was found.
+- Imported device backups no longer run their logon actions when you connect: the actions are kept but start disabled, and you enable them in **Edit device** after reviewing what they will type.
+- Importing a settings export no longer replaces an existing saved login that shares its name and username. Re-importing the same export still updates its own logins in place.
+- The branch-flow check now runs from the default branch and reads the base commit, so a pull request cannot change the rule that decides whether it is allowed to merge.
+- Re-running the AI review for an unchanged commit keeps the earlier result instead of reporting success after a changes-requested review.
+- Telnet negotiation is capped at 4 KiB per frame, so a misbehaving device cannot exhaust the app's memory with an endless negotiation message.
