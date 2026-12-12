@@ -35,3 +35,5 @@
 - Re-running the AI review for an unchanged commit keeps the earlier result instead of reporting success after a changes-requested review.
 - Telnet negotiation is capped at 4 KiB per frame, so a misbehaving device cannot exhaust the app's memory with an endless negotiation message.
 - Importing devices now shows what it is doing: a small progress window with a ring that fills like a bar and the percentage inside it, telling you when it is reading the file, reading the sessions, storing each batch of saved logins, and saving the devices. A large settings export no longer looks stalled before the passphrase prompt appears.
+- Printing a transcript now writes it to a private file in the app's cache folder and removes it about ten minutes after the viewer opens it, and a page left behind by an earlier run is cleared the next time you print, instead of leaving readable terminal output in shared temporary storage.
+- Session logging with timestamps now writes very long lines in chunks instead of holding them in memory, so a device that streams output without line breaks can no longer exhaust the app's memory.
