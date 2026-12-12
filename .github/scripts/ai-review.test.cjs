@@ -1,6 +1,6 @@
 // Run with: node .github/scripts/ai-review.test.cjs
 const assert = require("node:assert/strict");
-const { alreadyReviewed, buildDiscussion, buildPrompt, buildReviewBody, isTrustedPeer, normalizeVerdict, parseReview } = require("./ai-review.cjs");
+const { alreadyReviewed, cachedReviewExitCode, findReview, buildDiscussion, buildPrompt, buildReviewBody, isTrustedPeer, normalizeVerdict, parseReview } = require("./ai-review.cjs");
 
 // A clean JSON answer.
 const clean = parseReview(JSON.stringify({
@@ -46,6 +46,22 @@ assert.equal(alreadyReviewed(reviews, "abc123"), true);
 assert.equal(alreadyReviewed(reviews, "def456"), false, "human reviews do not count as the bot's");
 assert.equal(alreadyReviewed(reviews, "zzz999"), false);
 assert.equal(alreadyReviewed([], "abc123"), false);
+
+// A cached review keeps its recorded verdict: a blocking review must not turn
+// green just because the same commit is evaluated again, and an unreadable
+// state triggers a fresh review instead of a silent success.
+const cached = findReview(reviews, "abc123");
+assert.equal(cached.state, "CHANGES_REQUESTED");
+assert.equal(cachedReviewExitCode(cached, true), 1, "enforce mode keeps the cached block");
+assert.equal(cachedReviewExitCode(cached, false), 0, "advisory mode stays green");
+assert.equal(cachedReviewExitCode(findReview(reviews, "def456"), true), null, "human reviews are not reused");
+const unknownState = [{ id: 3, state: undefined, user: { login: "github-actions[bot]" }, body: "<!-- switchyard-ai-review -->\n<!-- sha: fed987 -->" }];
+assert.equal(findReview(unknownState, "fed987"), null, "unreadable verdicts are re-evaluated");
+const mixed = [
+  { id: 4, state: "COMMENTED", user: { login: "github-actions[bot]" }, body: "<!-- switchyard-ai-review -->\n<!-- sha: aa11 -->" },
+  { id: 5, state: "CHANGES_REQUESTED", user: { login: "github-actions[bot]" }, body: "<!-- switchyard-ai-review -->\n<!-- sha: aa11 -->" },
+];
+assert.equal(cachedReviewExitCode(findReview(mixed, "aa11"), true), 1, "a standing block outranks an earlier comment");
 
 // The review body carries the marker, the commit and every finding.
 const body = buildReviewBody({

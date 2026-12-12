@@ -276,6 +276,7 @@ function showDialog(
   (form.elements.namedItem("initialCommand") as HTMLInputElement).value = logon.initialCommand;
   (form.elements.namedItem("sendInitialCarriageReturn") as HTMLInputElement).checked = logon.sendInitialCarriageReturn;
   (form.elements.namedItem("expectSend") as HTMLTextAreaElement).value = formatExpectSend(logon.expectSend);
+  (form.elements.namedItem("logonEnabled") as HTMLInputElement).checked = logon.enabled !== false;
   const logging = profile?.logging ?? defaultLogSettings();
   (form.elements.namedItem("logMode") as HTMLSelectElement).value = logging.mode;
   (form.elements.namedItem("logFilename") as HTMLInputElement).value = logging.filename;
@@ -334,6 +335,7 @@ function readLogonFields(fields: FormData): LogonActions {
     initialCommand: String(fields.get("initialCommand") ?? "").trim(),
     sendInitialCarriageReturn: fields.has("sendInitialCarriageReturn"),
     expectSend: parsed.steps,
+    enabled: fields.has("logonEnabled"),
   };
 }
 
@@ -889,8 +891,14 @@ function openSession(endpoint: Endpoint | null, name: string, kind: SessionKind 
         renderSessionStatus();
       }
     });
-    if (endpoint?.logon && (endpoint.logon.expectSend.length || endpoint.logon.initialCommand || endpoint.logon.sendInitialCarriageReturn)) {
-      startLogon(session, endpoint.logon);
+    const logon = endpoint?.logon;
+    const hasLogon = Boolean(logon && (logon.expectSend.length || logon.initialCommand || logon.sendInitialCarriageReturn));
+    if (logon && hasLogon) {
+      if (logon.enabled === false) {
+        session.terminal.writeln("\r\n[Switchyard] Logon actions for this device are disabled. Review them in Edit device to enable automation.");
+      } else {
+        startLogon(session, logon);
+      }
     }
     if (session.logSettings.startOnConnect) void beginLogging(session);
   }).catch((error: unknown) => {
@@ -1599,14 +1607,25 @@ function askExportPassphrase(locked: number, wrong: boolean): Promise<string | n
   });
 }
 
+async function exportFingerprint(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 /**
  * Store the export's saved logins in batches, keeping the ring's login stage in
  * step and pausing it for the passphrase prompt when a password stays locked.
+ * Every store call carries the export fingerprint, so re-importing the same
+ * file keeps its own logins in place instead of replacing or duplicating them.
  */
-function collectLoginIds(logins: SettingsLogin[]): Promise<(string | null)[]> {
+function collectLoginIds(logins: SettingsLogin[], source: string): Promise<(string | null)[]> {
   return importLogins(logins, {
     batchSize: importBatchSize,
-    store: (passphrase, batch) => desktop.importSettingsLogins(passphrase, batch),
+    store: (passphrase, batch) =>
+      desktop.importSettingsLogins(
+        passphrase,
+        batch.map((login) => ({ ...login, source })),
+      ),
     ask: (locked, wrong) => askExportPassphrase(locked, wrong),
     onAdvance: (done, total) => reportImportProgress("logins", done, total),
     onWait: () => paintImportProgress("logins", 1, 1, passphraseWaitLabel),
@@ -1624,11 +1643,12 @@ importFile.addEventListener("change", async () => {
     reportImportProgress("parsing");
     await nextPaint();
     const { devices, logins, bindings } = parseDevices(text, file.name);
+    const source = await exportFingerprint(text);
     let ids: (string | null)[] = [];
     if (logins.length) {
       const stored = logins.filter((login) => login.secret).length;
       reportImportProgress("logins", 0, Math.max(stored, 1));
-      ids = await collectLoginIds(logins);
+      ids = await collectLoginIds(logins, source);
     }
     reportImportProgress("logins", 1, 1);
     const slots = new Map(logins.map((login, index) => [login.key, ids[index] ?? null]));

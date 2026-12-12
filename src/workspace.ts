@@ -163,6 +163,9 @@ function readLogon(value: unknown): NonNullable<ProfileFields["logon"]> {
         timeoutMs: typeof entry.timeoutMs === "number" ? entry.timeoutMs : null,
       };
     }),
+    // A file never arms automation: the operator must review and enable it on
+    // the saved device before it can type into a connection.
+    enabled: false,
   };
 }
 
