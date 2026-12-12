@@ -488,6 +488,24 @@ input::placeholder { color: #849ab2; opacity: 1; }
 .status-summary { display: flex; align-items: center; gap: 7px; min-width: 0; margin-right: auto; }
 #status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #session-count { flex: none; }
+.cipher-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: default;
+}
+.cipher-badge .cipher-glyph svg { width: 12px; height: 12px; }
+.cipher-badge[data-cipher="secure"] { color: var(--accent); border-color: #2f5c4b; background: #10241c; }
+.cipher-badge[data-cipher="weak"] { color: #f1cb87; border-color: #5c4a24; background: #241d10; }
+.cipher-badge[data-cipher="none"] { color: #f2a09c; border-color: #5c2f2d; background: #241313; }
 
 dialog {
   max-height: calc(100vh - 32px);

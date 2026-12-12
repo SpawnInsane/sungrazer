@@ -206,8 +206,24 @@ export interface SerialOptions {
   flow: string;
 }
 export type SessionEvent = { type: "output"; data: string }
+  | { type: "cipher"; cipher: SessionCipher }
   | { type: "exit"; status: string }
   | { type: "logError"; message: string };
+
+/**
+ * The algorithms one SSH connection negotiated, as OpenSSH logged them.
+ * Names are in their wire form, for example `[EMAIL]`.
+ */
+export interface SessionCipher {
+  clientToServer: string;
+  serverToClient: string;
+  clientMac: string;
+  serverMac: string;
+  kex: string;
+  hostKey: string;
+  /** A legacy cipher or MAC is in use. */
+  weak: boolean;
+}
 
 interface TerminalSize {
   cols: number;

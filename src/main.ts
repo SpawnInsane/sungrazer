@@ -4,7 +4,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import "@xterm/xterm/css/xterm.css";
 import "./style.css";
 import * as desktop from "./desktop";
-import type { Endpoint, Profile, SerialOptions, SessionKind } from "./desktop";
+import type { Endpoint, Profile, SerialOptions, SessionCipher, SessionKind } from "./desktop";
 import { icon, type Icon } from "./icons";
 import { bindDeviceManager } from "./device-library";
 import { bindSavedSessions } from "./saved-sessions";
@@ -28,6 +28,7 @@ import { defaultLogSettings } from "./desktop";
 import type { LogSettings } from "./desktop";
 import { protocolInfo } from "./protocols";
 import { importLabel, importPercent, ringOffset, type ImportStage } from "./import-progress";
+import { describeCipher } from "./session-cipher";
 import { importLogins } from "./import-logins";
 
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -46,6 +47,9 @@ const tabs = element("tabs");
 const panes = element("panes");
 const status = element("status");
 const statusDot = element("status-dot");
+const cipherBadge = element("session-cipher");
+const cipherGlyph = element("session-cipher-glyph");
+const cipherLabel = element("session-cipher-label");
 const sessionAction = element<HTMLButtonElement>("session-action");
 const manualConnect = element<HTMLButtonElement>("manual-connect");
 const layoutPicker = element<HTMLSelectElement>("layout");
@@ -90,6 +94,7 @@ interface Session extends SessionDescriptor {
   logPath: string | null;
   logPending: boolean;
   logSettings: LogSettings;
+  cipher: SessionCipher | null;
   received: Uint8Array;
   receivedTotal: number;
   inputHistory: string[];
@@ -528,6 +533,15 @@ function renderSessionStatus() {
     ? `${active.detail} · ${destination(active)}`
     : "Ready";
   status.title = status.textContent;
+  const cipher = active ? describeCipher(active.kind, active.cipher) : null;
+  cipherBadge.hidden = !cipher;
+  if (cipher) {
+    cipherGlyph.innerHTML = icon(cipher.state === "none" ? "unlock" : "lock");
+    cipherLabel.textContent = cipher.label;
+    cipherBadge.dataset.cipher = cipher.state;
+    cipherBadge.title = cipher.detail;
+    cipherBadge.setAttribute("aria-label", `${cipher.label} encryption. ${cipher.detail.replace(/\n+/g, ". ")}`);
+  }
   sessionAction.hidden = !active || active.state === "starting" || active.state === "stopping";
   sessionAction.textContent = active?.state === "ended" ? "Reconnect" : "Disconnect";
   manualConnect.hidden = !active?.usingVault || active.state !== "ended";
@@ -809,6 +823,7 @@ function openSession(endpoint: Endpoint | null, name: string, kind: SessionKind 
   const session: Session = {
     endpoint, name, originalName: name, kind, serial, pane, terminal, fit, find, state: "starting", detail: `Starting ${sessionKinds[kind]}`,
     id: null, removed: false, inputQueue: Promise.resolve(), pendingInput: [], logging: false, logPath: null, logPending: false,
+    cipher: null,
     logSettings: endpoint?.logging ?? defaultLogSettings(),
     received: new Uint8Array(), receivedTotal: 0, inputHistory: [],
     profileId: endpoint && "id" in endpoint && typeof endpoint.id === "string" ? endpoint.id : null,
@@ -864,6 +879,9 @@ function openSession(endpoint: Endpoint | null, name: string, kind: SessionKind 
     } else if (event.type === "logError") {
       session.logging = false;
       session.detail = event.message;
+      if (active === session) renderSessionStatus();
+    } else if (event.type === "cipher") {
+      session.cipher = event.cipher;
       if (active === session) renderSessionStatus();
     } else {
       endSession(session, session.state === "stopping"
