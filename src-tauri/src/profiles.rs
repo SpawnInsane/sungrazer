@@ -266,11 +266,15 @@ impl Profiles {
                     .endpoint
                     .credential_id
                     .filter(|id| credentials.contains(id));
-                entry
+                let mut entry = entry
                     .validated()
-                    .map_err(|err| format!("Device {}: {err}", index + 1))
+                    .map_err(|err| format!("Device {}: {err}", index + 1))?;
+                // A file never arms logon automation by itself: the operator has
+                // to review the actions and enable them on the saved device.
+                entry.endpoint.disable_logon_automation();
+                Ok(entry)
             })
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<_>, String>>()?;
         let _lock = self.lock.lock().map_err(|err| err.to_string())?;
         let mut profiles = self.read()?;
         let before = profiles.len();
@@ -645,6 +649,37 @@ pub fn import_profiles(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imported_devices_keep_logon_automation_disabled() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Profiles::new(directory.path().to_owned());
+        let entry: ProfileFields = serde_json::from_value(serde_json::json!({
+            "name": "Edge console",
+            "group": "Lab",
+            "host": "edge.example",
+            "username": "operator",
+            "protocol": "telnet",
+            "logon": {
+                "initialCommand": "reload",
+                "sendInitialCarriageReturn": false,
+                "expectSend": [{ "expect": "Password:", "send": "secret\r" }],
+                "enabled": true
+            }
+        }))
+        .unwrap();
+        let (profiles, added) = store.import_entries(vec![entry], &HashSet::new()).unwrap();
+        assert_eq!(added, 1);
+        assert!(
+            !profiles[0].fields.endpoint.logon_automation_enabled(),
+            "a file must not arm automation before the operator reviews it"
+        );
+        // The actions themselves are kept so they can be reviewed and enabled.
+        assert_eq!(
+            profiles[0].fields.endpoint.logon_actions().initial_command,
+            "reload"
+        );
+    }
 
     #[test]
     fn folder_changes_preserve_profile_ids_and_check_delete_scope() {

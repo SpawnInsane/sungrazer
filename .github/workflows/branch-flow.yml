@@ -1,6 +1,18 @@
 name: Branch flow
 
 on:
+  # pull_request_target runs this workflow from the default branch, so a pull
+  # request cannot rewrite the checker that decides whether it is allowed.
+  # Only pull request metadata is read; no code from the pull request runs.
+  pull_request_target:
+    branches:
+      - develop
+      - pre-release
+      - main
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+  # TEMPORARY: keep the old trigger so this migration pull request can report
+  # the check against itself. Removed once the trusted trigger is on the
+  # default branch.
   pull_request:
     branches:
       - develop
@@ -16,12 +28,12 @@ jobs:
     name: Branch flow
     runs-on: ubuntu-latest
     steps:
-      # Runs from the pull request merge commit, which always contains the
-      # checker as soon as develop does. Pinning to the base commit would make
-      # the first develop -> pre-release pull request impossible to merge.
-      - name: Check out the pull request merge
+      # Check out the base commit so the policy script comes from the branch
+      # receiving the change, never from the pull request tree being evaluated.
+      - name: Check out the base commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Verify develop -> pre-release -> main

@@ -168,6 +168,12 @@ pub struct ExportedLogin {
     /// one of those logins share it instead of owning it.
     #[serde(default)]
     pub shared: bool,
+    /// Export-internal identity of this login, stable across re-imports.
+    #[serde(default)]
+    pub key: String,
+    /// Fingerprint of the export file that carried this login.
+    #[serde(default)]
+    pub source: String,
 }
 
 #[derive(Serialize)]
@@ -199,6 +205,15 @@ pub async fn import_settings_logins(
         let mut skipped = 0;
         for login in logins {
             let username = login.username.trim();
+            let key = login.key.trim();
+            let source = login.source.trim();
+            // Without a stable export identity an import cannot tell its own
+            // earlier logins from unrelated saved ones, so skip it.
+            if key.is_empty() || source.is_empty() {
+                skipped += 1;
+                ids.push(None);
+                continue;
+            }
             let usable = login
                 .secret
                 .as_deref()
@@ -231,7 +246,7 @@ pub async fn import_settings_logins(
             } else {
                 crate::vault::CredentialScope::Session
             };
-            match vault.import_login(&login.name, username, &password, scope) {
+            match vault.import_login(key, source, &login.name, username, &password, scope) {
                 Ok(id) => {
                     imported += 1;
                     ids.push(Some(id));
