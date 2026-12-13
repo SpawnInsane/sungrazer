@@ -29,6 +29,7 @@ backend is Rust with Tauri 2 and the terminal front end is xterm.js.
 
 - [Quick start](#quick-start)
 - [Prominent features](#prominent-features)
+- [Finding everything else](#finding-everything-else)
 - [Device library](#device-library)
 - [Import and export devices](#import-and-export-devices)
 - [Connection defaults](#connection-defaults)
@@ -58,12 +59,6 @@ backend is Rust with Tauri 2 and the terminal front end is xterm.js.
 
 Saving a password needs an unlocked credential store; see
 [Credentials](#credentials).
-
-### Finding everything else
-
-The **Tools** menu holds the windows described below: local shells, serial consoles, the command library, the credential vault, keyword highlighting, session logs, known hosts, import and export, terminal settings, connection defaults, and update checks.
-
-<p align="center"><img src="docs/media/tools-menu.png" alt="The Tools menu listing local shell, serial console, command window, command library, credential vault, keyword highlighting, logging, known hosts, import and export, terminal settings, connection defaults and update checks" width="300"></p>
 
 ### Build from source
 
@@ -111,6 +106,12 @@ platform requirements.
 - **And many more:** command library, button bar, keyword highlighting,
   known-hosts editor, scratchpad, port forwards, jump hosts, and SOCKS proxies —
   each has its own section below.
+
+## Finding everything else
+
+The **Tools** button in the workspace header holds the windows described below: local shells, serial consoles, the command library, the credential vault, keyword highlighting, session logs, known hosts, import and export, terminal settings, connection defaults, and update checks.
+
+<p align="center"><img src="docs/media/tools-menu.png" alt="The Tools button with its menu open, listing local shell, serial console, command window, command library, credential vault, keyword highlighting, logging, known hosts, import and export, terminal settings, connection defaults and update checks" width="300"></p>
 
 ## Device library
 
