@@ -318,10 +318,12 @@ export function bindSettingsWindow(options: SettingsWindowOptions): SettingsWind
     next.focus();
   }
 
-  // A launcher opens its own dialog or workspace panel, so the settings window
-  // steps out of the way first instead of stacking modal on modal.
+  // Dialogs stack over the settings window so closing one returns to it. Only
+  // launchers that act on the workspace itself (a panel or a tab behind the
+  // modal) dismiss it, since they would otherwise look like nothing happened.
   panes.addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest(".settings-launch")) dialog.close();
+    const launcher = event.target instanceof Element ? event.target.closest(".settings-launch") : null;
+    if (launcher?.hasAttribute("data-settings-dismiss")) dialog.close();
   }, { capture: true });
 
   rail.addEventListener("click", (event) => {

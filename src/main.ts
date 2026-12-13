@@ -1560,8 +1560,9 @@ function reportImportProgress(stage: ImportStage, done = 1, total = 1) {
   if (importProgressOpen || importProgressTimer) return;
   importProgressTimer = window.setTimeout(() => {
     importProgressTimer = 0;
-    // Never stack over the passphrase prompt the import may have opened.
-    if (importDialog.open || document.querySelector("dialog[open]")) return;
+    // Never stack over the passphrase prompt the import may have opened; the
+    // settings window is allowed underneath, where the import started.
+    if (importDialog.open || document.querySelector("dialog[open]:not(#settings-window)")) return;
     importDialog.showModal();
     importProgressOpen = true;
   }, importProgressDelay);

@@ -479,7 +479,7 @@
                 <p class="settings-pane-hint">Local shells, serial consoles, command input, and the scratchpad.</p>
               </header>
               <div class="settings-pane-body">
-                <button type="button" class="settings-launch" id="local-shell">
+                <button type="button" class="settings-launch" data-settings-dismiss id="local-shell">
                   <span class="settings-launch-label">Local shell</span>
                   <span class="settings-launch-hint">Open a shell on this computer in a new tab.</span>
                   <span class="settings-launch-open" aria-hidden="true">Open</span>
@@ -494,7 +494,7 @@
                   <span class="settings-launch-hint">Review multiline input before sending it to the active session.</span>
                   <span class="settings-launch-open" aria-hidden="true">Open</span>
                 </button>
-                <button type="button" class="settings-launch" id="command-window" aria-pressed="false">
+                <button type="button" class="settings-launch" data-settings-dismiss id="command-window" aria-pressed="false">
                   <span class="settings-launch-label">Command window</span>
                   <span class="settings-launch-hint">Send typed commands to the active session, the visible sessions, or every open session.</span>
                   <span class="settings-launch-open" aria-hidden="true">Open</span>
@@ -512,7 +512,7 @@
                 <p class="settings-pane-hint">Search, inspect, log, save, and print the active session.</p>
               </header>
               <div class="settings-pane-body">
-                <button type="button" class="settings-launch" id="terminal-find">
+                <button type="button" class="settings-launch" data-settings-dismiss id="terminal-find">
                   <span class="settings-launch-label">Find in terminal</span>
                   <span class="settings-launch-hint">Search the active terminal from the find bar above the workspace.</span>
                   <span class="settings-launch-open" aria-hidden="true">Open</span>
@@ -522,17 +522,17 @@
                   <span class="settings-launch-hint">Show a hex dump of the bytes the active session has received.</span>
                   <span class="settings-launch-open" aria-hidden="true">Open</span>
                 </button>
-                <button type="button" class="settings-launch" id="session-logging">
+                <button type="button" class="settings-launch" data-settings-dismiss id="session-logging">
                   <span class="settings-launch-label">Session log</span>
                   <span class="settings-launch-hint">Start or stop recording the active session to a log file.</span>
                   <span class="settings-launch-open" aria-hidden="true">Open</span>
                 </button>
-                <button type="button" class="settings-launch" id="export-transcript">
+                <button type="button" class="settings-launch" data-settings-dismiss id="export-transcript">
                   <span class="settings-launch-label">Save transcript</span>
                   <span class="settings-launch-hint">Write the active transcript to a file.</span>
                   <span class="settings-launch-open" aria-hidden="true">Open</span>
                 </button>
-                <button type="button" class="settings-launch" id="print-transcript">
+                <button type="button" class="settings-launch" data-settings-dismiss id="print-transcript">
                   <span class="settings-launch-label">Print transcript</span>
                   <span class="settings-launch-hint">Open the active transcript as a printable page.</span>
                   <span class="settings-launch-open" aria-hidden="true">Open</span>
