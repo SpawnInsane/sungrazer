@@ -166,7 +166,7 @@ export function describeCipher(kind: SessionKind, cipher: SessionCipher | null):
     if (!cipher) return null;
     const hash = hashAlgorithm(cipher);
     return {
-      label: cipher.postQuantum ? `PQ · ${hash}` : hash,
+      label: hash,
       detail: sshDetail(cipher),
       state: cipher.weak ? "weak" : "secure",
       postQuantum: cipher.postQuantum,
