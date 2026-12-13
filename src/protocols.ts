@@ -13,7 +13,7 @@ export interface ProtocolInfo {
 }
 
 /**
- * Transports a saved device or quick connection can use. Telnet and Raw TCP are
+ * Transports a saved device or express connection can use. Telnet and Raw TCP are
  * handled by the app; SSH and SFTP are handed to the system OpenSSH client.
  */
 export const protocols: ProtocolInfo[] = [

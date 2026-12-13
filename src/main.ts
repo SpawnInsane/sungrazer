@@ -249,7 +249,7 @@ function showDialog(
   element<HTMLDetailsElement>("device-logon-options").open = false;
   element<HTMLDetailsElement>("device-logging-options").open = false;
   element("delete-device").hidden = !profile;
-  element("dialog-title").textContent = defaults ? "Connection defaults" : quick ? "Quick connect" : profile ? "Edit device" : "Add device";
+  element("dialog-title").textContent = defaults ? "Connection defaults" : quick ? "Express connect" : profile ? "Edit device" : "Add device";
   submit.textContent = defaults ? "Save defaults" : quick ? "Connect" : "Save device";
   if (profile) {
     element<HTMLSelectElement>("device-protocol").value = profile.protocol ?? "ssh";

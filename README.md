@@ -54,7 +54,7 @@ backend is Rust with Tauri 2 and the terminal front end is xterm.js.
    setup `.exe` on Windows, a `.dmg` on macOS, an `.AppImage` on Linux.
 2. Put `ssh` and `sftp` on your `PATH`. On Windows, enable the **OpenSSH
    Client** optional feature if `ssh -V` fails.
-3. Open the app and pick **Quick connect**, or save the device first with
+3. Open the app and pick **Express connect**, or save the device first with
    **Add device** so it appears in the library next time.
 
 Saving a password needs an unlocked credential store; see
@@ -119,7 +119,7 @@ The **Tools** button in the workspace header holds the windows described below: 
 
 - **Add device** saves a named connection. Type a folder path such as
   `Lab / Switches`, or create the folder from the sidebar first.
-- **Quick connect** opens a one-time connection using a hostname, IP address, or
+- **Express connect** opens a one-time connection using a hostname, IP address, or
   OpenSSH config alias. Choose **SSH**, **SFTP**, **Telnet**, or **Raw TCP**.
   Select **Save to device library** to create a profile and connect in one step.
 - **Double-click** a saved device, or press **Enter** on it, to connect. A
@@ -216,7 +216,7 @@ the selected profiles and omits usernames, key paths, and jump hosts by default.
 <p align="center"><img src="docs/media/connection-defaults.png" alt="The connection defaults dialog with prefilled SSH options and terminal preferences" width="720"></p>
 
 **Tools → Connection defaults** prefills SSH options and terminal preferences in
-Quick connect and new profiles. Leave **Username** and **Port** blank to use
+Express connect and new profiles. Leave **Username** and **Port** blank to use
 OpenSSH configuration or the client defaults.
 
 Profiles can specify:
@@ -251,7 +251,7 @@ in the terminal.
   snapshot name. **Open on startup** makes that snapshot take precedence over
   reopening the last saved device tabs.
 - **Tools → Terminal settings** reopens saved SSH and SFTP device tabs at
-  startup; this is off by default. Device and Quick connect terminal
+  startup; this is off by default. Device and Express connect terminal
   preferences can override appearance, scrollback, terminal size, and the SSH
   `TERM` value.
 - The **Command window** sends typed text or a saved command to the active
@@ -333,7 +333,7 @@ Each saved device can carry logon actions and logging settings.
 
 ## Terminal emulation
 
-Devices and quick connections can select an emulation: xterm with 256 colours
+Devices and express connections can select an emulation: xterm with 256 colours
 (default), xterm, VT100, VT102, VT220, VT320, ANSI, SCO ANSI, the Linux console,
 and a dumb terminal. The selection sets the `TERM` value for SSH and the
 negotiated terminal type for Telnet.
@@ -353,7 +353,7 @@ Saved passwords require a direct SSH or SFTP connection and an OpenSSH client
 with `SSH_ASKPASS` support. On the first connection, compare the fingerprint in
 the host key dialog with a trusted source before selecting **Trust host key**.
 OpenSSH records the accepted key and continues the connection with the saved
-password. Use **Connect manually** or **Quick connect** for jump hosts,
+password. Use **Connect manually** or **Express connect** for jump hosts,
 keyboard-interactive authentication, or MFA.
 
 ## Legacy host keys
