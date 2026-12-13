@@ -22,16 +22,18 @@ permissions:
 
 # A manual dispatch and a release caller must not package the same
 # release twice: the second run would overwrite the artifacts the
-# first is uploading.
+# first is uploading. Queue it rather than cancelling it — a cancelled
+# packaging run leaves the caller's publish job skipped, and nothing
+# retries the candidate.
 concurrency:
   group: build-installers-${{ inputs.release_tag || github.sha }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   package:
     name: Package ${{ matrix.package }}
     runs-on: ${{ matrix.runner }}
-    # A cold Tauri build measured 6m40s on macOS; an hour is generous
+    # A cold Tauri build measured 6m40s on macOS; 30 minutes is generous
     # headroom while still killing a hung build.
     timeout-minutes: 30
     strategy:
@@ -99,6 +101,11 @@ jobs:
           workspaces: |
             src-tauri -> target
           key: ${{ matrix.package }}
+          # Only a release branch may populate the cache: its entries are
+          # compiled dependency artifacts that get linked into a signed
+          # installer, so a branch that cannot publish must not seed them
+          # for the release build. Every other ref still restores.
+          save-if: ${{ github.ref == 'refs/heads/pre-release' || github.ref == 'refs/heads/main' }}
 
       - run: npm ci --no-audit --no-fund
 
