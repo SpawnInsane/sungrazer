@@ -1,0 +1,371 @@
+import { icon, type Icon } from "./icons";
+
+/** A single setting, control, or tool reachable from a settings section. */
+export interface SettingsItem {
+  /** Element id of the control or launcher the row points at. */
+  anchor: string;
+  label: string;
+  /** Extra words the search matches for this row, beyond the label. */
+  terms?: string[];
+}
+
+/** One entry in the settings window's left-hand list. */
+export interface SettingsSection {
+  id: string;
+  label: string;
+  /** Heading the section is listed under when no search is active. */
+  group: string;
+  icon: Icon;
+  /** One-line description shown under the section title and matched by search. */
+  hint: string;
+  items: SettingsItem[];
+  terms?: string[];
+}
+
+/** A section plus the rows that matched the current search. */
+export interface SettingsEntry {
+  section: SettingsSection;
+  items: SettingsItem[];
+}
+
+export const settingsLastSectionKey = "switchyard.settings.section";
+
+export const settingsSections: SettingsSection[] = [
+  {
+    id: "terminal",
+    label: "Terminal",
+    group: "App preferences",
+    icon: "terminal",
+    hint: "Colour scheme, font size, scrollback, and startup behaviour.",
+    terms: ["theme", "appearance", "font", "scrollback", "startup", "reopen", "session", "colours", "colors"],
+    items: [
+      { anchor: "terminal-theme", label: "Colour scheme", terms: ["theme", "dark", "light", "solarized", "system"] },
+      { anchor: "terminal-font-size", label: "Font size", terms: ["text", "type", "size"] },
+      { anchor: "terminal-scrollback", label: "Scrollback lines", terms: ["history", "buffer", "lines"] },
+      { anchor: "reopen-devices", label: "Reopen saved device tabs", terms: ["startup", "launch", "restore"] },
+    ],
+  },
+  {
+    id: "connection",
+    label: "Connection defaults",
+    group: "App preferences",
+    icon: "device",
+    hint: "Prefill SSH options and terminal preferences for new devices.",
+    terms: ["defaults", "ssh", "options", "port", "username", "keepalive", "compression", "jump host", "logon", "logging"],
+    items: [
+      { anchor: "connection-options", label: "Default SSH options", terms: ["identity file", "jump host", "keepalive", "compression", "agent forwarding"] },
+      { anchor: "device-terminal-options", label: "Default terminal preferences", terms: ["theme", "cursor", "font", "columns", "rows", "term"] },
+      { anchor: "dialog-submit", label: "Save defaults", terms: ["apply", "save"] },
+      { anchor: "reset-connection-defaults", label: "Reset defaults", terms: ["clear", "restore"] },
+    ],
+  },
+  {
+    id: "commands",
+    label: "Command library",
+    group: "Libraries",
+    icon: "list",
+    hint: "Reusable commands, grouped into folders and shared between sessions.",
+    terms: ["commands", "snippets", "library", "import", "export"],
+    items: [
+      { anchor: "saved-commands", label: "Saved commands", terms: ["snippets", "folders"] },
+      { anchor: "command-filter", label: "Find a saved command", terms: ["search", "filter"] },
+      { anchor: "new-command", label: "New command", terms: ["add", "create"] },
+      { anchor: "import-commands", label: "Import commands", terms: ["json", "backup"] },
+      { anchor: "export-commands", label: "Export commands", terms: ["json", "backup", "save"] },
+    ],
+  },
+  {
+    id: "keywords",
+    label: "Keyword highlighting",
+    group: "Libraries",
+    icon: "edit",
+    hint: "Named keyword sets that colour terminal output.",
+    terms: ["highlight", "colour", "color", "regex", "keywords", "ini"],
+    items: [
+      { anchor: "keyword-sets", label: "Keyword sets", terms: ["rules", "sets"] },
+      { anchor: "keyword-name", label: "Add a keyword set", terms: ["new", "name"] },
+      { anchor: "keyword-import", label: "Import .ini file", terms: ["securecrt", "import"] },
+    ],
+  },
+  {
+    id: "vault",
+    label: "Credential vault",
+    group: "Libraries",
+    icon: "lock",
+    hint: "Saved logins used by devices and Express connect.",
+    terms: ["password", "login", "credentials", "secrets", "vault"],
+    items: [
+      { anchor: "vault-entries", label: "Saved logins", terms: ["passwords", "credentials"] },
+      { anchor: "vault-search", label: "Find a saved login", terms: ["search", "filter"] },
+      { anchor: "new-credential", label: "New login", terms: ["add", "password"] },
+    ],
+  },
+  {
+    id: "known-hosts",
+    label: "Known hosts",
+    group: "Libraries",
+    icon: "lock",
+    hint: "Review and remove entries from the OpenSSH known_hosts file.",
+    terms: ["host key", "fingerprint", "known_hosts", "ssh", "trust"],
+    items: [
+      { anchor: "known-hosts-list", label: "Host entries", terms: ["keys", "fingerprints"] },
+      { anchor: "known-hosts-search", label: "Filter hosts", terms: ["search"] },
+      { anchor: "known-hosts-refresh", label: "Refresh host list", terms: ["reload"] },
+    ],
+  },
+  {
+    id: "transfer",
+    label: "Import and export",
+    group: "Data",
+    icon: "transfer",
+    hint: "Move saved devices between Switchyard SSH and other tools.",
+    terms: ["import", "export", "backup", "csv", "json", "mobaxterm", "putty", "securecrt"],
+    items: [
+      { anchor: "import-devices", label: "Import devices", terms: ["csv", "json", "securecrt", "mobaxterm", "putty"] },
+      { anchor: "export-devices", label: "Export devices", terms: ["backup", "json", "passphrase"] },
+    ],
+  },
+  {
+    id: "updates",
+    label: "Updates",
+    group: "About",
+    icon: "refresh",
+    hint: "Check GitHub for new releases and choose which channels to follow.",
+    terms: ["version", "release", "pre-release", "upgrade", "channel"],
+    items: [
+      { anchor: "update-check", label: "Check for updates", terms: ["version", "release"] },
+      { anchor: "update-auto", label: "Check on startup", terms: ["automatic", "launch"] },
+      { anchor: "update-prereleases", label: "Include pre-releases", terms: ["release candidate", "channel"] },
+    ],
+  },
+];
+
+const normalize = (value: string): string => value.toLowerCase().replace(/\s+/g, " ").trim();
+
+function sectionWords(section: SettingsSection): string {
+  return normalize([section.label, section.group, section.hint, ...(section.terms ?? [])].join(" "));
+}
+
+function itemWords(section: SettingsSection, item: SettingsItem): string {
+  return normalize([section.label, section.group, item.label, ...(item.terms ?? [])].join(" "));
+}
+
+/**
+ * Filter the settings sections for a search query. Every whitespace-separated
+ * token must match somewhere in the section, or in one of its rows.
+ */
+export function filterSettings(query: string, sections: SettingsSection[] = settingsSections): SettingsEntry[] {
+  const tokens = normalize(query).split(" ").filter(Boolean);
+  if (!tokens.length) return sections.map((section) => ({ section, items: [] }));
+  const entries: SettingsEntry[] = [];
+  for (const section of sections) {
+    const words = sectionWords(section);
+    const sectionMatch = tokens.every((token) => words.includes(token));
+    const items = section.items.filter((item) => {
+      const text = itemWords(section, item);
+      return tokens.every((token) => text.includes(token));
+    });
+    if (sectionMatch || items.length) entries.push({ section, items });
+  }
+  return entries;
+}
+
+export function settingsSection(id: string): SettingsSection | undefined {
+  return settingsSections.find((section) => section.id === id);
+}
+
+export interface SettingsWindowOptions {
+  dialog: HTMLDialogElement;
+  rail: HTMLElement;
+  panes: HTMLElement;
+  search: HTMLInputElement;
+  clear: HTMLButtonElement;
+  empty: HTMLElement;
+  versionLabel?: HTMLElement | null;
+  version?: string;
+  /** Called when a section is shown, so its pane can refresh its values. */
+  onShow?: (sectionId: string) => void;
+  storage?: Pick<Storage, "getItem" | "setItem">;
+}
+
+export interface SettingsWindowHandle {
+  /** Open the window, restoring the last used section unless one is given. */
+  open(sectionId?: string): void;
+  /** Show a section in an already open window. */
+  show(sectionId: string): void;
+  /** Reveal a section and flash the control a row points at. */
+  reveal(sectionId: string, anchor: string): void;
+  readonly section: string;
+}
+
+const focusable = "input:not([type=hidden]), select, textarea, button";
+
+export function bindSettingsWindow(options: SettingsWindowOptions): SettingsWindowHandle {
+  const { dialog, rail, panes, search, clear, empty } = options;
+  const storage = options.storage ?? window.localStorage;
+  if (options.versionLabel && options.version) options.versionLabel.textContent = `Version ${options.version}`;
+  let current = "terminal";
+  let entries: SettingsEntry[] = filterSettings("");
+
+  const paneFor = (id: string): HTMLElement | null => panes.querySelector<HTMLElement>(`[data-settings-pane="${id}"]`);
+
+  function paintPanes(): void {
+    for (const pane of panes.querySelectorAll<HTMLElement>("[data-settings-pane]")) {
+      const active = pane.dataset.settingsPane === current;
+      pane.hidden = !active;
+      pane.classList.toggle("active", active);
+    }
+    for (const button of rail.querySelectorAll<HTMLButtonElement>(".settings-section[data-section]")) {
+      const active = button.dataset.section === current;
+      button.classList.toggle("selected", active);
+      if (active) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
+    }
+  }
+
+  function show(id: string): void {
+    const section = settingsSection(id);
+    if (!section || !paneFor(id)) return;
+    const changed = id !== current;
+    current = id;
+    storage.setItem(settingsLastSectionKey, id);
+    paintPanes();
+    if (changed) options.onShow?.(id);
+  }
+
+  function flash(anchor: string): void {
+    const target = document.getElementById(anchor);
+    if (!target) return;
+    target.scrollIntoView({ block: "center" });
+    if (target.matches(focusable)) target.focus({ preventScroll: true });
+    target.classList.remove("settings-flash");
+    // Restart the highlight animation when the same row is chosen twice.
+    void target.offsetWidth;
+    target.classList.add("settings-flash");
+    window.setTimeout(() => target.classList.remove("settings-flash"), 1200);
+  }
+
+  function reveal(sectionId: string, anchor: string): void {
+    show(sectionId);
+    flash(anchor);
+  }
+
+  function sectionButton(section: SettingsSection): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "settings-section";
+    button.dataset.section = section.id;
+    button.setAttribute("aria-controls", `settings-pane-${section.id}`);
+    const glyph = document.createElement("span");
+    glyph.className = "settings-section-icon";
+    glyph.innerHTML = icon(section.icon);
+    const label = document.createElement("span");
+    label.className = "settings-section-label";
+    label.textContent = section.label;
+    button.append(glyph, label);
+    return button;
+  }
+
+  function hitButton(section: SettingsSection, anchor: string, label: string): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "settings-hit";
+    button.dataset.section = section.id;
+    button.dataset.anchor = anchor;
+    button.textContent = label;
+    return button;
+  }
+
+  function render(): void {
+    const query = search.value;
+    entries = filterSettings(query);
+    clear.hidden = !query;
+    empty.hidden = entries.length > 0;
+    panes.hidden = entries.length === 0;
+
+    const fragment = document.createDocumentFragment();
+    let group = "";
+    for (const entry of entries) {
+      if (!query && entry.section.group !== group) {
+        group = entry.section.group;
+        const heading = document.createElement("p");
+        heading.className = "settings-group";
+        heading.textContent = group;
+        fragment.append(heading);
+      }
+      fragment.append(sectionButton(entry.section));
+      for (const item of entry.items) fragment.append(hitButton(entry.section, item.anchor, item.label));
+    }
+    rail.replaceChildren(fragment);
+
+    if (!entries.length) return;
+    const stillListed = entries.some((entry) => entry.section.id === current);
+    show(stillListed ? current : entries[0].section.id);
+  }
+
+  function moveFocus(step: number): void {
+    const buttons = [...rail.querySelectorAll<HTMLButtonElement>("button[data-section]")];
+    if (!buttons.length) return;
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const next = buttons[(index + step + buttons.length) % buttons.length];
+    next.focus();
+  }
+
+  rail.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-section]") : null;
+    if (!button) return;
+    if (button.dataset.anchor) reveal(button.dataset.section!, button.dataset.anchor);
+    else show(button.dataset.section!);
+  });
+
+  rail.addEventListener("keydown", (event) => {
+    const button = event.target instanceof HTMLButtonElement ? event.target : null;
+    if (!button) return;
+    if (event.key === "ArrowDown") { event.preventDefault(); moveFocus(1); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); moveFocus(-1); }
+    else if (event.key === "Home") { event.preventDefault(); rail.querySelector<HTMLButtonElement>("button[data-section]")?.focus(); }
+    else if (event.key === "Escape") {
+      event.preventDefault();
+      search.focus();
+    }
+  });
+
+  search.addEventListener("input", render);
+  search.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "Enter") {
+      event.preventDefault();
+      const first = rail.querySelector<HTMLButtonElement>("button[data-section]");
+      if (first) first.focus();
+    } else if (event.key === "Escape" && search.value) {
+      event.preventDefault();
+      search.value = "";
+      render();
+    }
+  });
+  clear.addEventListener("click", () => {
+    search.value = "";
+    render();
+    search.focus();
+  });
+
+  render();
+  const stored = storage.getItem(settingsLastSectionKey);
+  if (stored && settingsSection(stored)) current = stored;
+  paintPanes();
+
+  return {
+    get section() {
+      return current;
+    },
+    show,
+    reveal,
+    open(sectionId) {
+      search.value = "";
+      render();
+      show(sectionId ?? (storage.getItem(settingsLastSectionKey) ?? current));
+      options.onShow?.(current);
+      if (!dialog.open) dialog.showModal();
+      search.focus();
+    },
+  };
+}

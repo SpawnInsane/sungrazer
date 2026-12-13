@@ -98,7 +98,6 @@ export function parseRules(text: string): { rules: KeywordRule[]; error: string 
 
 export function bindKeywordEditor() {
   const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const dialog = get<HTMLDialogElement>("keywords-dialog");
   const list = get("keyword-sets");
   const form = get<HTMLFormElement>("keyword-form");
   const name = get<HTMLInputElement>("keyword-name");
@@ -183,12 +182,6 @@ export function bindKeywordEditor() {
     name.focus();
   }
 
-  get("keywords-tool").addEventListener("click", () => {
-    clear();
-    importStatus.textContent = "";
-    render();
-    dialog.showModal();
-  });
   reset.addEventListener("click", clear);
   importButton.addEventListener("click", () => importInput.click());
   importInput.addEventListener("change", async () => {
@@ -253,4 +246,13 @@ export function bindKeywordEditor() {
     clear();
     render();
   });
+
+  /** Render the keyword sets into their settings pane. */
+  return {
+    open() {
+      clear();
+      importStatus.textContent = "";
+      render();
+    },
+  };
 }

@@ -24,6 +24,7 @@ import { describeUpdate, downloadProgress, notesPreview, parseUpdatePreferences,
 import versionInfo from "./version.json";
 import { buildIssueUrl, detectPlatform, type FeedbackKind } from "./feedback";
 import { bindKnownHosts } from "./known-hosts";
+import { bindSettingsWindow } from "./settings-window";
 import { defaultLogSettings } from "./desktop";
 import type { LogSettings } from "./desktop";
 import { protocolInfo } from "./protocols";
@@ -37,6 +38,9 @@ for (const item of document.querySelectorAll<HTMLElement>("[data-icon]")) {
 }
 
 const dialog = element<HTMLDialogElement>("connection-dialog");
+const formSlot = element("connection-form-slot");
+const dialogSlot = element("connection-dialog-slot");
+const defaultsStatus = element("connection-defaults-status");
 const removeDialog = element<HTMLDialogElement>("remove-dialog");
 const form = element<HTMLFormElement>("connection-form");
 const formError = element("form-error");
@@ -54,6 +58,7 @@ const cipherSafety = element("session-cipher-safety");
 const sessionAction = element<HTMLButtonElement>("session-action");
 const manualConnect = element<HTMLButtonElement>("manual-connect");
 const layoutPicker = element<HTMLSelectElement>("layout");
+const settingsButton = element<HTMLButtonElement>("open-settings");
 const toolsMenu = element<HTMLDetailsElement>("tools-menu");
 const manager = element<HTMLDialogElement>("session-manager");
 const findBar = element<HTMLFormElement>("find-bar");
@@ -220,7 +225,13 @@ function renderDevice(profile: Profile) {
   return row;
 }
 
-function showDialog(
+/** Move the shared connection form between the settings pane and its dialog. */
+function hostForm(host: "pane" | "dialog"): void {
+  form.dataset.host = host;
+  (host === "pane" ? formSlot : dialogSlot).append(form);
+}
+
+function fillConnectionForm(
   mode: typeof dialogMode,
   profile: Profile | null = null,
   group = "",
@@ -302,10 +313,29 @@ function showDialog(
   updateForwardFields();
   updateProtocolHint();
   renderKeyExchangeHint();
-  dialog.showModal();
-  if (defaults) (form.elements.namedItem("username") as HTMLInputElement).focus();
-  else element<HTMLInputElement>(quick ? "host" : "name").focus();
 }
+
+function showDialog(
+  mode: typeof dialogMode,
+  profile: Profile | null = null,
+  group = "",
+  draft?: { endpoint: Endpoint; name: string },
+): void {
+  hostForm("dialog");
+  fillConnectionForm(mode, profile, group, draft);
+  dialog.showModal();
+  if (mode === "defaults") (form.elements.namedItem("username") as HTMLInputElement).focus();
+  else element<HTMLInputElement>(mode === "quick" ? "host" : "name").focus();
+}
+
+/** Show the defaults editor in place, with the same fields the dialog uses. */
+function prepareDefaultsPane(): void {
+  fillConnectionForm("defaults");
+  hostForm("pane");
+}
+
+// A device, Express connect, or defaults dialog closing returns the form to the pane.
+dialog.addEventListener("close", () => prepareDefaultsPane());
 
 function updateProfileFields() {
   const show = dialogMode === "device" || (dialogMode === "quick" && quickSave.checked);
@@ -440,7 +470,8 @@ form.addEventListener("submit", async (event) => {
       const next = { username, port, options, terminal };
       localStorage.setItem(keys.defaults, JSON.stringify(next));
       connectionDefaults = next;
-      dialog.close();
+      if (form.dataset.host === "pane") defaultsStatus.textContent = "Connection defaults saved.";
+      else dialog.close();
       message("Connection defaults saved.");
       return;
     }
@@ -1200,7 +1231,7 @@ function showSessionMenu(event: MouseEvent | KeyboardEvent, anchor: HTMLElement,
     [
       { label: "Saved commands…", disabled: session.state !== "open", run: () => {
         assertSessionReady(session);
-        commandLibrary.open(commandTarget(session));
+        openCommandLibrary(commandTarget(session));
       } },
       { label: "Save transcript…", run: () => session.removed ? undefined : saveText("transcript", getTranscript(session.terminal)) },
       { label: "Close tab", run: () => removeSession(session) },
@@ -1235,7 +1266,7 @@ function showTerminalMenu(event: MouseEvent | KeyboardEvent, anchor: HTMLElement
       } },
       { label: "Saved commands…", disabled: session.state !== "open", run: () => {
         assertSessionReady(session);
-        commandLibrary.open(commandTarget(session));
+        openCommandLibrary(commandTarget(session));
       } },
     ],
   ], (error) => message(errorMessage(error)));
@@ -1556,8 +1587,9 @@ function reportImportProgress(stage: ImportStage, done = 1, total = 1) {
   if (importProgressOpen || importProgressTimer) return;
   importProgressTimer = window.setTimeout(() => {
     importProgressTimer = 0;
-    // Never stack over the passphrase prompt the import may have opened.
-    if (importDialog.open || document.querySelector("dialog[open]")) return;
+    // Never stack over the passphrase prompt the import may have opened; the
+    // settings window is allowed underneath, where the import started.
+    if (importDialog.open || document.querySelector("dialog[open]:not(#settings-window)")) return;
     importDialog.showModal();
     importProgressOpen = true;
   }, importProgressDelay);
@@ -1725,7 +1757,6 @@ importFile.addEventListener("change", async () => {
 // ---- Update checks ------------------------------------------------------
 const appVersion = versionInfo.version;
 const updatePreferences = parseUpdatePreferences(localStorage.getItem(keys.updates));
-const updateDialog = element<HTMLDialogElement>("update-dialog");
 const updateStatus = element("update-status");
 const updateResult = element("update-result");
 const updateVersion = element("update-version");
@@ -1802,13 +1833,10 @@ async function checkForUpdates(manual: boolean) {
 }
 
 function openUpdateDialog() {
-  updateDialog.showModal();
-  void checkForUpdates(false);
+  openSettings("updates");
 }
 
-for (const trigger of [appVersionButton, element<HTMLButtonElement>("check-updates")]) {
-  trigger.addEventListener("click", openUpdateDialog);
-}
+appVersionButton.addEventListener("click", openUpdateDialog);
 element("update-check").addEventListener("click", () => void checkForUpdates(true));
 updateOpenButton.addEventListener("click", async () => {
   try {
@@ -1821,7 +1849,7 @@ for (const input of [updateAuto, updatePrereleases]) {
   input.addEventListener("change", () => {
     const channelChanged = updatePrereleases.checked !== updatePreferences.prereleases;
     persistUpdatePreferences();
-    if (channelChanged && updateDialog.open) void checkForUpdates(false);
+    if (channelChanged && settingsWindow.open && settingsHandle.section === "updates") void checkForUpdates(false);
   });
 }
 
@@ -1905,20 +1933,45 @@ if (desktop.isDesktop() && updatePreferences.auto) {
   window.setTimeout(() => void checkForUpdates(false), 4_000);
 }
 
-const settingsDialog = element<HTMLDialogElement>("settings-dialog");
+const settingsWindow = element<HTMLDialogElement>("settings-window");
 const selectedTheme = element<HTMLSelectElement>("terminal-theme");
 const fontSize = element<HTMLInputElement>("terminal-font-size");
 const scrollback = element<HTMLInputElement>("terminal-scrollback");
 const reopenDevices = element<HTMLInputElement>("reopen-devices");
-element("terminal-settings").addEventListener("click", () => {
+
+function clampSetting(value: number, fallback: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function refreshTerminalSettings(): void {
   selectedTheme.value = settings.theme;
   fontSize.value = String(settings.fontSize);
   scrollback.value = String(settings.scrollback);
   reopenDevices.checked = Boolean(settings.reopenDevices);
-  settingsDialog.showModal();
-});
+}
 
-function updateTerminalSettings() {
+function applyTerminalSettings(): void {
+  settings = {
+    theme: selectedTheme.value as TerminalSettings["theme"],
+    fontSize: clampSetting(fontSize.valueAsNumber, settings.fontSize, 10, 32),
+    scrollback: clampSetting(scrollback.valueAsNumber, settings.scrollback, 100, 128000),
+    reopenDevices: reopenDevices.checked,
+  };
+  fontSize.value = String(settings.fontSize);
+  scrollback.value = String(settings.scrollback);
+  localStorage.setItem(keys.settings, JSON.stringify(settings));
+  if (settings.reopenDevices) rememberOpenDevices();
+  else localStorage.removeItem(keys.reopen);
+  updateTerminalSettings();
+}
+
+// Terminal settings apply as soon as each control changes; there is no Apply button.
+for (const input of [selectedTheme, fontSize, scrollback, reopenDevices]) {
+  input.addEventListener("change", applyTerminalSettings);
+}
+
+function updateTerminalSettings(): void {
   for (const { terminal, endpoint } of sessions) {
     terminal.options = terminalOptions(endpoint);
   }
@@ -1929,18 +1982,36 @@ systemTheme.addEventListener("change", () => {
     updateTerminalSettings();
   }
 });
-element("terminal-settings-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  settings = {
-    theme: selectedTheme.value as TerminalSettings["theme"], fontSize: fontSize.valueAsNumber,
-    scrollback: scrollback.valueAsNumber, reopenDevices: reopenDevices.checked,
-  };
-  localStorage.setItem(keys.settings, JSON.stringify(settings));
-  if (settings.reopenDevices) rememberOpenDevices();
-  else localStorage.removeItem(keys.reopen);
-  settingsDialog.close();
-  updateTerminalSettings();
+
+const settingsHandle = bindSettingsWindow({
+  dialog: settingsWindow,
+  rail: element("settings-sections"),
+  panes: element("settings-panes"),
+  search: element<HTMLInputElement>("settings-search"),
+  clear: element<HTMLButtonElement>("settings-search-clear"),
+  empty: element("settings-no-results"),
+  versionLabel: element("settings-version"),
+  version: versionInfo.version,
+  onShow: (sectionId) => {
+    refreshTerminalSettings();
+    if (sectionId === "updates") void checkForUpdates(false);
+    else if (sectionId === "connection") prepareDefaultsPane();
+    else if (sectionId === "commands") commandLibrary.open();
+    else if (sectionId === "keywords") keywordEditor.open();
+    else if (sectionId === "vault") credentialVault.open();
+    else if (sectionId === "known-hosts") knownHosts.open();
+  },
 });
+
+function openSettings(sectionId?: string): void {
+  settingsHandle.open(sectionId);
+}
+
+/** Open the command library section, optionally for a specific session. */
+function openCommandLibrary(target?: CommandTarget | null): void {
+  openSettings("commands");
+  commandLibrary.open(target ?? undefined);
+}
 
 const notesText = element<HTMLTextAreaElement>("notes-text");
 element("open-notes").addEventListener("click", () => {
@@ -2021,6 +2092,7 @@ element("terminal-hex").addEventListener("click", () => {
 });
 hexDialog.addEventListener("close", () => { hexSession = null; });
 
+settingsButton.addEventListener("click", () => openSettings());
 toolsMenu.addEventListener("click", (event) => {
   if (event.target instanceof HTMLButtonElement) toolsMenu.open = false;
 });
@@ -2032,6 +2104,10 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-dismiss
 }
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && toolsMenu.open) toolsMenu.open = false;
+  if ((event.ctrlKey || event.metaKey) && event.key === "," && !document.querySelector("dialog[open]")) {
+    event.preventDefault();
+    openSettings();
+  }
   if (((event.ctrlKey && event.shiftKey) || event.metaKey) && event.key.toLowerCase() === "f" && active
     && !document.querySelector("dialog[open]")) {
     event.preventDefault();
@@ -2054,13 +2130,14 @@ manualConnect.addEventListener("click", () => {
   if (active?.state !== "ended" || !active.usingVault) return;
   reconnectSession(active, false);
 });
-element("connection-defaults").addEventListener("click", () => showDialog("defaults"));
+hostForm("pane");
 element("reset-connection-defaults").addEventListener("click", () => {
   if (submit.disabled) return;
   try {
     localStorage.removeItem(keys.defaults);
     connectionDefaults = {};
-    dialog.close();
+    prepareDefaultsPane();
+    defaultsStatus.textContent = "Connection defaults restored.";
     message("Connection defaults restored.");
   } catch (error) {
     formError.textContent = errorMessage(error);
@@ -2135,8 +2212,8 @@ const commandLibrary = bindCommandLibrary(() => {
 bindContextMenuControls();
 bindSidebarLayout();
 bindButtonBar({ send: sendToScope });
-bindKeywordEditor();
-bindKnownHosts();
+const keywordEditor = bindKeywordEditor();
+const knownHosts = bindKnownHosts();
 element("print-transcript").addEventListener("click", () => {
   if (!active) return;
   void desktop.printTranscript(getTranscript(active.terminal))
