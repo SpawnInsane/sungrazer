@@ -1,9 +1,20 @@
 use serde::Deserialize;
 use std::io::Write;
+use std::path::Path;
 use std::process::Command;
+use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
-use tempfile::NamedTempFile;
-use uuid::Uuid;
+use tempfile::{Builder, NamedTempFile};
+
+/// Prefix of the printable transcript pages kept in the app cache directory.
+const PRINTABLE_PREFIX: &str = "switchyard-transcript-";
+
+/// How long a printed transcript stays on disk after the viewer opens it.
+const PRINTABLE_LIFETIME: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Pages older than this were left behind by a run that exited before its
+/// delayed delete; the next print removes them.
+const PRINTABLE_STALE_AGE: std::time::Duration = std::time::Duration::from_secs(3600);
 
 fn escape_html(text: &str) -> String {
     let mut output = String::with_capacity(text.len());
@@ -30,25 +41,84 @@ fn printable_html(text: &str) -> String {
     )
 }
 
+/// Write the printable page to a private file inside the app cache directory.
+///
+/// The cache directory belongs to this user, and `tempfile` creates the file
+/// with an owner-only mode on Unix, so another local account cannot read a
+/// transcript while it waits for the viewer — even when the operating-system
+/// temporary directory is shared or redirected.
+fn write_printable_page(directory: &Path, text: &str) -> Result<NamedTempFile, String> {
+    std::fs::create_dir_all(directory)
+        .map_err(|err| format!("Could not create the print directory: {err}"))?;
+    remove_stale_pages(directory);
+    let mut page = Builder::new()
+        .prefix(PRINTABLE_PREFIX)
+        .suffix(".html")
+        .tempfile_in(directory)
+        .map_err(|err| format!("Could not write the printable transcript: {err}"))?;
+    page.write_all(printable_html(text).as_bytes())
+        .and_then(|()| page.flush())
+        .map_err(|err| format!("Could not write the printable transcript: {err}"))?;
+    Ok(page)
+}
+
+/// Remove printable pages an earlier run left behind when it exited, or was
+/// killed, before its delayed delete could run.
+///
+/// Best effort: an entry that cannot be read or removed stays in place.
+fn remove_stale_pages(directory: &Path) {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if !name.starts_with(PRINTABLE_PREFIX) || !name.ends_with(".html") {
+            continue;
+        }
+        let modified = entry.metadata().ok().and_then(|meta| meta.modified().ok());
+        if modified.is_some_and(|modified| {
+            modified
+                .elapsed()
+                .is_ok_and(|age| age > PRINTABLE_STALE_AGE)
+        }) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 /// Write the transcript to a printable page and hand it to the OS viewer.
 #[tauri::command]
-pub async fn open_printable(text: String) -> Result<bool, String> {
+pub async fn open_printable(app: tauri::AppHandle, text: String) -> Result<bool, String> {
     if text.len() > 20 * 1024 * 1024 {
         return Err("This transcript exceeds 20 MB. Save it instead.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let path = std::env::temp_dir().join(format!("switchyard-transcript-{}.html", Uuid::new_v4()));
-        std::fs::write(&path, printable_html(&text))
-            .map_err(|err| format!("Could not write the printable transcript: {err}"))?;
+        let directory = app
+            .path()
+            .app_cache_dir()
+            .map_err(|err| format!("Could not locate the print directory: {err}"))?;
+        let page = write_printable_page(&directory, &text)?;
+        let path = page.path().to_path_buf();
         #[cfg(windows)]
-        let opened = Command::new("cmd").arg("/C").arg("start").arg("").arg(&path).spawn();
+        let opened = Command::new("cmd")
+            .arg("/C")
+            .arg("start")
+            .arg("")
+            .arg(&path)
+            .spawn();
         #[cfg(target_os = "macos")]
         let opened = Command::new("open").arg(&path).spawn();
         #[cfg(all(unix, not(target_os = "macos")))]
         let opened = Command::new("xdg-open").arg(&path).spawn();
-        opened
-            .map(|_| true)
-            .map_err(|err| format!("Could not open the printable transcript: {err}"))
+        opened.map_err(|err| format!("Could not open the printable transcript: {err}"))?;
+        // The page is deleted when its handle drops, so keep it until the
+        // viewer has had time to read it, then remove it.
+        std::thread::spawn(move || {
+            std::thread::sleep(PRINTABLE_LIFETIME);
+            drop(page);
+        });
+        Ok(true)
     })
     .await
     .map_err(|_| "Could not prepare the printable transcript.".to_string())?
@@ -107,6 +177,50 @@ pub async fn save_text(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stale_printable_pages_are_removed_but_fresh_ones_are_kept() {
+        let directory = tempfile::tempdir().unwrap();
+        let stale = directory.path().join("switchyard-transcript-old.html");
+        let fresh = directory.path().join("switchyard-transcript-new.html");
+        let unrelated = directory.path().join("switchyard-devices.json");
+        for path in [&stale, &fresh, &unrelated] {
+            std::fs::write(path, "page").unwrap();
+        }
+        let two_hours_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
+        std::fs::File::options()
+            .write(true)
+            .open(&stale)
+            .unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(two_hours_ago))
+            .unwrap();
+        remove_stale_pages(directory.path());
+        assert!(!stale.exists(), "an abandoned print page should be swept");
+        assert!(fresh.exists(), "a page the viewer may still need stays");
+        assert!(unrelated.exists(), "only printable pages are swept");
+    }
+
+    #[test]
+    fn printable_pages_are_written_to_a_private_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let page = write_printable_page(directory.path(), "show version").unwrap();
+        let name = page
+            .path()
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        assert!(name.starts_with("switchyard-transcript-"));
+        let html = std::fs::read_to_string(page.path()).unwrap();
+        assert!(html.contains("show version"));
+        assert_eq!(page.path().extension().unwrap(), "html");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(page.path()).unwrap().permissions().mode();
+            assert_eq!(mode & 0o077, 0, "the transcript must stay owner-only");
+        }
+    }
 
     #[test]
     fn printable_pages_escape_markup_from_terminal_output() {

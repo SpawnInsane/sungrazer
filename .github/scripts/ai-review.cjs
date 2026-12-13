@@ -121,18 +121,37 @@ function parseReview(raw) {
   };
 }
 
-/** True when this pull request was already reviewed at this commit. */
-function alreadyReviewed(reviews, sha, login = "github-actions[bot]") {
-  if (!sha) return false;
-  return (reviews || []).some(
+/** The bot review recorded for this commit, if it can be trusted to decide. */
+function findReview(reviews, sha, login = "github-actions[bot]") {
+  if (!sha) return null;
+  const matches = (reviews || []).filter(
     (review) =>
       review &&
       review.user &&
       review.user.login === login &&
       typeof review.body === "string" &&
       review.body.includes(MARKER) &&
-      review.body.includes(`${SHA_MARKER} ${sha} -->`),
+      review.body.includes(`${SHA_MARKER} ${sha} -->`) &&
+      ["APPROVED", "COMMENTED", "CHANGES_REQUESTED", "DISMISSED"].includes(review.state),
   );
+  // A still-standing changes request wins over any other review of the same
+  // commit, so a later comment cannot hide an earlier block.
+  return matches.find((review) => review.state === "CHANGES_REQUESTED") || matches[0] || null;
+}
+
+/** True when this pull request was already reviewed at this commit. */
+function alreadyReviewed(reviews, sha, login = "github-actions[bot]") {
+  return findReview(reviews, sha, login) !== null;
+}
+
+/**
+ * Exit code to reuse for an existing review. A cached changes-requested review
+ * must keep blocking in enforce mode; an unreadable state returns null so the
+ * caller re-evaluates instead of assuming success.
+ */
+function cachedReviewExitCode(review, enforce = ENFORCE) {
+  if (!review) return null;
+  return review.state === "CHANGES_REQUESTED" && enforce ? 1 : 0;
 }
 
 function formatFinding(finding, index) {
@@ -279,9 +298,15 @@ async function main() {
   const login = "github-actions[bot]";
   const reviews = await github(`/repos/${repository}/pulls/${number}/reviews?per_page=100`);
 
-  if (alreadyReviewed(reviews, headSha, login)) {
-    console.log(`Already reviewed ${headSha}; nothing to do.`);
-    return 0;
+  const prior = findReview(reviews, headSha, login);
+  if (prior) {
+    const code = cachedReviewExitCode(prior, ENFORCE);
+    if (code === 1) {
+      console.error("::error::This commit already has a changes-requested AI review. Push a fix and the review runs again.");
+    } else {
+      console.log(`Already reviewed ${headSha}; nothing to do.`);
+    }
+    return code;
   }
 
   const raw = readFileSync(process.env.PR_DIFF_FILE, "utf8");
@@ -343,4 +368,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { alreadyReviewed, buildDiscussion, buildPrompt, buildReviewBody, isTrustedPeer, normalizeVerdict, parseReview };
+module.exports = { alreadyReviewed, cachedReviewExitCode, findReview, buildDiscussion, buildPrompt, buildReviewBody, isTrustedPeer, normalizeVerdict, parseReview };

@@ -116,6 +116,14 @@ fn sanitize_host(host: &str) -> String {
         .collect()
 }
 
+/// Longest run of output held in memory while waiting for a line ending.
+///
+/// Timestamped logging writes whole lines, so a partial line is buffered until
+/// its newline arrives. A peer that streams bytes without ever sending a
+/// newline would otherwise grow that buffer without limit, so the buffer is
+/// written out as its own stamped chunk once it reaches this size.
+const MAX_PENDING_BYTES: usize = 8 * 1024;
+
 /// A line-oriented log file writer with timestamping, rotation and unique naming.
 pub struct LogWriter {
     settings: LogSettings,
@@ -209,6 +217,16 @@ impl LogWriter {
             if !line.ends_with('\n') {
                 output.push('\n');
             }
+        }
+        // A line longer than the cap is written in stamped chunks instead of
+        // being buffered whole, so peer-controlled output cannot grow memory.
+        while self.pending.len() > MAX_PENDING_BYTES {
+            let mut cut = MAX_PENDING_BYTES;
+            while !self.pending.is_char_boundary(cut) {
+                cut -= 1;
+            }
+            let chunk: String = self.pending.drain(..cut).collect();
+            output.push_str(&format!("[{stamp}] {}\n", chunk.replace('\r', "")));
         }
         if output.is_empty() {
             return Ok(());
@@ -375,6 +393,34 @@ mod tests {
             text,
             "[2026-01-02 03:04:00] first line\n[2026-01-02 03:05:00] second line\n"
         );
+    }
+
+    #[test]
+    fn timestamped_logging_bounds_output_that_never_ends_a_line() {
+        let directory = tempfile::tempdir().unwrap();
+        let settings = LogSettings {
+            timestamp: true,
+            ..LogSettings::default()
+        };
+        let mut log = LogWriter::open_at(
+            directory.path(),
+            Uuid::nil(),
+            "core-switch",
+            &settings,
+            at(2026, 1, 2, 3, 4),
+        )
+        .unwrap();
+        let chunk = [b'x'; 1024];
+        for _ in 0..64 {
+            log.write_at(&chunk, at(2026, 1, 2, 3, 4)).unwrap();
+        }
+        assert!(log.pending.len() <= MAX_PENDING_BYTES);
+        let text = fs::read_to_string(log.path()).unwrap();
+        assert!(text.lines().count() >= 7);
+        assert!(text
+            .lines()
+            .all(|line| line.starts_with("[2026-01-02 03:04:00] ")));
+        assert_eq!(text.matches('x').count() + log.pending.len(), 64 * 1024);
     }
 
     #[test]

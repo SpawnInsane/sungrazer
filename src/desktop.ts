@@ -47,6 +47,8 @@ export interface LogonActions {
   initialCommand: string;
   sendInitialCarriageReturn: boolean;
   expectSend: ExpectSend[];
+  /** Automation runs only when enabled; imported devices start disabled. */
+  enabled?: boolean;
 }
 
 export type LogMode = "raw" | "screen";
@@ -119,6 +121,10 @@ export interface ExportedLogin {
   secret: string;
   /** True when the export's shared Credentials store defines this login. */
   shared: boolean;
+  /** Export-internal reference that identifies this login. */
+  key: string;
+  /** Fingerprint of the export file, so re-importing it stays idempotent. */
+  source?: string;
 }
 
 export interface LoginImport {
@@ -152,10 +158,14 @@ export interface DeviceTerminalPreferences {
   term?: TerminalType | null;
 }
 
+/** How a device chooses its key exchange methods. */
+export type KeyExchangePolicy = "default" | "post-quantum" | "post-quantum-only";
+
 export interface SshOptions {
   identityFile: string;
   certificateFile: string;
   jumpHost: string;
+  keyExchange?: KeyExchangePolicy;
   keepAlive: number | null;
   socksPort: number | null;
   compression: boolean;
@@ -200,8 +210,37 @@ export interface SerialOptions {
   flow: string;
 }
 export type SessionEvent = { type: "output"; data: string }
+  | { type: "cipher"; cipher: SessionCipher }
   | { type: "exit"; status: string }
   | { type: "logError"; message: string };
+
+/**
+ * The algorithms one SSH connection negotiated, as OpenSSH logged them.
+ * Names are in their wire form, for example `[EMAIL]`.
+ */
+export interface SessionCipher {
+  clientToServer: string;
+  serverToClient: string;
+  clientMac: string;
+  serverMac: string;
+  kex: string;
+  hostKey: string;
+  /** A legacy cipher or MAC is in use. */
+  weak: boolean;
+  /** The key exchange is a post-quantum hybrid. */
+  postQuantum: boolean;
+  /** The server's host key signs with ML-DSA. */
+  postQuantumHostKey: boolean;
+}
+
+/** What the OpenSSH client on this machine offers for key exchange. */
+export interface SshCapabilities {
+  version: string;
+  kex: string[];
+  hostKeyAlgorithms: string[];
+  postQuantumKex: string[];
+  postQuantumHostKeys: string[];
+}
 
 interface TerminalSize {
   cols: number;
@@ -303,6 +342,11 @@ export async function renameProfileFolder(from: string, to: string): Promise<Pro
   });
   localStorage.setItem(previewKey, JSON.stringify(next));
   return next;
+}
+
+export async function sshCapabilities(): Promise<SshCapabilities | null> {
+  if (!isTauri()) return null;
+  return invoke("ssh_capabilities");
 }
 
 export async function validateEndpoint(endpoint: Endpoint): Promise<Endpoint> {

@@ -488,6 +488,45 @@ input::placeholder { color: #849ab2; opacity: 1; }
 .status-summary { display: flex; align-items: center; gap: 7px; min-width: 0; margin-right: auto; }
 #status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #session-count { flex: none; }
+.cipher-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: default;
+  transition: color 0.2s, border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+.cipher-badge .cipher-glyph svg { width: 12px; height: 12px; }
+.cipher-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.05; }
+.cipher-safety {
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7ce7f2;
+  text-shadow: 0 0 6px rgba(90, 225, 240, 0.55);
+}
+.cipher-badge[data-cipher="secure"] { color: var(--accent); border-color: #2f5c4b; background: #10241c; }
+.cipher-badge[data-cipher="secure"][data-post-quantum="true"] {
+  color: #86e7f5;
+  border-color: #2f7383;
+  background: #0a2029;
+  box-shadow: 0 0 12px rgba(74, 210, 230, 0.38), 0 0 3px rgba(74, 210, 230, 0.75);
+  text-shadow: 0 0 8px rgba(90, 225, 240, 0.35);
+}
+.cipher-badge[data-cipher="secure"][data-post-quantum="true"] .cipher-glyph {
+  filter: drop-shadow(0 0 4px rgba(90, 225, 240, 0.75));
+}
+.cipher-badge[data-cipher="weak"] { color: #f1cb87; border-color: #5c4a24; background: #241d10; }
+.cipher-badge[data-cipher="none"] { color: #f2a09c; border-color: #5c2f2d; background: #241313; }
 
 dialog {
   max-height: calc(100vh - 32px);
@@ -623,6 +662,47 @@ dialog::backdrop { background: #060b14b8; }
 .dialog-fields .checkbox-line input { width: auto; min-height: 0; }
 .dialog-fields code, .hint code { font-family: ui-monospace, monospace; font-size: 12px; color: #cfe2f5; }
 .hint { color: var(--muted); font-size: 12px; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Small progress window shown while an import runs: a ring that fills like a
+   bar, with the percentage it has reached inside it. */
+.import-progress-dialog { width: min(300px, calc(100vw - 32px)); }
+.import-progress-body { display: grid; justify-items: center; gap: 12px; padding: 22px 22px 20px; text-align: center; }
+.import-ring { position: relative; display: grid; place-items: center; width: 112px; height: 112px; }
+.import-ring svg { width: 100%; height: 100%; }
+.import-ring-track { fill: none; stroke: var(--line); stroke-width: 8; }
+.import-ring-value {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  transition: stroke-dashoffset 180ms ease-out;
+}
+.import-percent {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #eef6ff;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.import-stage { min-height: 34px; color: var(--muted); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .import-ring-value { transition: none; }
+}
 
 .button-bar {
   flex: none;

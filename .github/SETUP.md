@@ -1,3 +1,58 @@
-# Version automation setup
+# Repository setup
 
-See the [repository release instructions in the README](../README.md#repository-releases).
+Two repository settings live outside version control and break the release gate
+when they are missing. Both are needed before a required check will report at
+all, and a missing one looks exactly like a hung check: `mergeStateStatus:
+BLOCKED` with the check listed as expected and never reported.
+
+## Version automation
+
+The branch flow, the release-candidate version rules, the required secrets and
+the review gate are documented in [repository releases](../RELEASES.md).
+
+## Trusted `pull_request_target` workflows
+
+GitHub blocks `pull_request_target` in a public repository by default, and it
+resolves the trigger against the **default branch**, never the pull request's
+base branch. A workflow that uses it therefore needs both of these:
+
+1. **The workflow file on `main`.** A version that lives only on `develop` or
+   `pre-release` never runs, so the required check reports nothing and every
+   pull request into the monitored branches stays blocked.
+2. **A repository Actions policy allowing the event for that workflow path.**
+   Without it the run exists but dies before any job: `conclusion:
+   startup_failure`, zero jobs, no logs. That is a policy block, not a broken
+   workflow — re-running it changes nothing.
+
+| Workflow | Policy | Allows |
+| --- | --- | --- |
+| `.github/workflows/ai-review.yml` | 28485 — Allow pull_request_target for the AI review | `pull_request_target` |
+| `.github/workflows/branch-flow.yml` | 31026 — Allow pull_request_target for the branch flow check | `pull_request_target` |
+
+Add a policy entry for a new workflow before or with the merge that lands it on
+`main`; the event is not allowed retroactively, so a run that already failed
+stays failed and the pull request needs a new event (`synchronize`, `edited`, or
+a reopen) to try again.
+
+```bash
+cat > /tmp/policy.json <<'JSON'
+{
+  "name": "Allow pull_request_target for <workflow>",
+  "enforcement": "active",
+  "conditions": { "workflow_path": { "include": [".github/workflows/<workflow>.yml"], "exclude": [] } },
+  "rules": [ { "type": "restrict_action_events", "parameters": { "allowed_events": ["pull_request_target"] } } ]
+}
+JSON
+gh api -X POST repos/SpawnInsane/switchyard-ssh/actions/policies --input /tmp/policy.json
+gh api repos/SpawnInsane/switchyard-ssh/actions/policies   # the list omits conditions; read the new id on its own
+```
+
+A repository-level policy's `conditions` accepts only `workflow_path`, and
+`enforcement: evaluate` is enterprise-only — use `active`. Deleting a policy
+silently re-breaks the gate it was added for.
+
+**Bootstrap exception.** A workflow that must reach `main` before the check it
+provides can report cannot pass that check on the pull request that lands it.
+Land it with the admin bypass, say so in the pull request, and let the check
+report from `main` afterwards. That is the one case the bypass exists for on
+`main`; it is not a shortcut for ordinary changes.
