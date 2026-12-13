@@ -45,12 +45,46 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Test the changed-path classifier
+        if: steps.merged_pull_request.outputs.publish == 'true'
+        run: node .github/scripts/detect-program-changes.test.cjs
+
+      # A merge that only touches documentation or repository bookkeeping cannot
+      # change the app, so it does not deserve its own release candidate and
+      # installer builds. Only the merge itself counts: the change this
+      # promotion adds to pre-release, compared with the previous pre-release
+      # tip. An unresolvable merge parent keeps the build running.
+      - name: Detect program changes
+        if: steps.merged_pull_request.outputs.publish == 'true'
+        id: program_changes
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if ! git rev-parse --verify --quiet "${HEAD_SHA}^1" >/dev/null; then
+            echo "::warning::Could not resolve the merge parent of ${HEAD_SHA}; assuming program changes."
+            echo "program_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only "${HEAD_SHA}^1" "${HEAD_SHA}" > "$RUNNER_TEMP/changed-paths.txt"
+          node .github/scripts/detect-program-changes.cjs "$RUNNER_TEMP/changed-paths.txt"
+
       - name: Decide whether to publish a prerelease
         if: steps.merged_pull_request.outputs.publish == 'true'
         id: release_needed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROGRAM_CHANGED: ${{ steps.program_changes.outputs.program_changed }}
         run: |
+          if [ "${PROGRAM_CHANGED:-}" != 'true' ]; then
+            echo "This merge into pre-release only changes documentation or repository files; not cutting a release candidate."
+            {
+              echo "### Release candidate skipped"
+              echo
+              echo "This merge into \`pre-release\` only changes documentation or repository files, so it cannot change the app: no release candidate and no installers were built. The next merge that changes the program cuts the candidate and carries these changes with it."
+            } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           EXISTING_TAG="$(git tag --points-at HEAD --list 'v*-rc.*' | head -n 1)"
           if [ -n "$EXISTING_TAG" ]; then
             echo "${GITHUB_SHA} already has prerelease tag ${EXISTING_TAG}; skipping duplicate release."
