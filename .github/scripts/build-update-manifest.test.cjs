@@ -6,18 +6,18 @@ const os = require("node:os");
 const path = require("node:path");
 
 const script = path.join(__dirname, "build-update-manifest.cjs");
-const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "switchyard-manifest-"));
+const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sungrazer-ssh-manifest-"));
 const artifacts = path.join(workspace, "installers");
 fs.mkdirSync(artifacts);
 
 const write = (name, body) => fs.writeFileSync(path.join(artifacts, name), body);
-write("Switchyard SSH_0.2.0_x64-setup.exe", "installer");
-write("Switchyard SSH_0.2.0_x64-setup.exe.sig", "windows-signature\n");
-write("Switchyard SSH.app.tar.gz", "bundle");
-write("Switchyard SSH.app.tar.gz.sig", "mac-signature\n");
-write("Switchyard SSH_0.2.0_amd64.AppImage", "appimage");
-write("Switchyard SSH_0.2.0_amd64.AppImage.sig", "linux-signature\n");
-write("Switchyard SSH_0.2.0_amd64.AppImage", "appimage");
+write("Sungrazer SSH_0.2.0_x64-setup.exe", "installer");
+write("Sungrazer SSH_0.2.0_x64-setup.exe.sig", "windows-signature\n");
+write("Sungrazer SSH.app.tar.gz", "bundle");
+write("Sungrazer SSH.app.tar.gz.sig", "mac-signature\n");
+write("Sungrazer SSH_0.2.0_amd64.AppImage", "appimage");
+write("Sungrazer SSH_0.2.0_amd64.AppImage.sig", "linux-signature\n");
+write("Sungrazer SSH_0.2.0_amd64.AppImage", "appimage");
 
 const output = path.join(workspace, "latest.json");
 execFileSync(process.execPath, [script, "v0.2.0-rc.1", artifacts, output], { stdio: "pipe" });
@@ -29,12 +29,12 @@ assert.deepEqual(Object.keys(manifest.platforms).sort(), ["darwin-aarch64", "dar
 assert.equal(manifest.platforms["windows-x86_64"].signature, "windows-signature");
 assert.match(
   manifest.platforms["windows-x86_64"].url,
-  /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\/v0\.2\.0-rc\.1\/Switchyard%20SSH_0\.2\.0_x64-setup\.exe$/,
+  /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\/v0\.2\.0-rc\.1\/Sungrazer%20SSH_0\.2\.0_x64-setup\.exe$/,
 );
 assert.equal(manifest.platforms["darwin-x86_64"].url, manifest.platforms["darwin-aarch64"].url);
 
 // A missing signature must stop the release instead of publishing an unverifiable update.
-fs.rmSync(path.join(artifacts, "Switchyard SSH_0.2.0_amd64.AppImage.sig"));
+fs.rmSync(path.join(artifacts, "Sungrazer SSH_0.2.0_amd64.AppImage.sig"));
 assert.throws(() => execFileSync(process.execPath, [script, "v0.2.0", artifacts, output], { stdio: "pipe" }));
 
 // Only drafts/stable tags without artifacts must fail loudly as well.

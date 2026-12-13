@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/logo.svg" width="112" height="112" alt="Switchyard SSH logo">
+  <img src="docs/logo.svg" width="112" height="112" alt="Sungrazer SSH logo">
 </p>
 
-<h1 align="center">Switchyard SSH</h1>
+<h1 align="center">Sungrazer SSH</h1>
 
 <p align="center">
   A desktop workspace for routers, switches, firewalls, and other hosts.<br>
@@ -10,20 +10,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/SpawnInsane/switchyard-ssh/releases">Download</a> ·
+  <a href="https://github.com/SpawnInsane/sungrazer-ssh/releases">Download</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#command-line">Command line</a>
 </p>
 
 ---
 
-Switchyard SSH keeps a whole network reachable from one window. Save devices
+Sungrazer SSH keeps a whole network reachable from one window. Save devices
 into folders, connect or open SFTP in a click, run the same command across many
 sessions at once, and keep credentials in the operating system credential store
 instead of in a spreadsheet. SSH and SFTP use the system OpenSSH client. The
 backend is Rust with Tauri 2 and the terminal front end is xterm.js.
 
-<p align="center"><img src="docs/media/hero.png" alt="Switchyard SSH workspace: the device library on the left, a live SSH session to a lab server on the right, the workspace header with the layout picker, Find, Tools and settings buttons, and the PQ Safe security badge in the status bar" width="900"></p>
+<p align="center"><img src="docs/media/hero.png" alt="Sungrazer SSH workspace: the device library on the left, a live SSH session to a lab server on the right, the workspace header with the layout picker, Find, Tools and settings buttons, and the PQ Safe security badge in the status bar" width="900"></p>
 
 ## Contents
 
@@ -50,7 +50,7 @@ backend is Rust with Tauri 2 and the terminal front end is xterm.js.
 ## Quick start
 
 1. Download the signed installer for your platform from the
-   [releases page](https://github.com/SpawnInsane/switchyard-ssh/releases): a
+   [releases page](https://github.com/SpawnInsane/sungrazer-ssh/releases): a
    setup `.exe` on Windows, a `.dmg` on macOS, an `.AppImage` on Linux.
 2. Put `ssh` and `sftp` on your `PATH`. On Windows, enable the **OpenSSH
    Client** optional feature if `ssh -V` fails.
@@ -174,7 +174,7 @@ the scratchpad. **Find**, or **Ctrl+Shift+F**, opens the terminal search bar.
 
 ## Import and export devices
 
-- **Settings → Import and export** reads three formats: a Switchyard JSON
+- **Settings → Import and export** reads three formats: a Sungrazer SSH JSON
   backup, CSV/TSV with a header row, and another SSH client's settings export
   XML.
 - **Settings → Import and export** writes a JSON backup. Exports never include
@@ -237,7 +237,7 @@ Profiles can specify:
   loopback binding; OpenSSH configuration can supply additional forwarding
   rules.
 
-Telnet and raw TCP are built into Switchyard SSH. Telnet negotiates terminal
+Telnet and raw TCP are built into Sungrazer SSH. Telnet negotiates terminal
 type and window size, so resizing the window reaches the device.
 
 Verify unknown host fingerprints against a trusted source before accepting them
@@ -369,7 +369,7 @@ keyboard-interactive authentication, or MFA.
 ## Legacy host keys
 
 Some older network devices present only an RSA host key signed with SHA-1
-(`ssh-rsa`). Switchyard tries the modern host-key algorithms first and, only
+(`ssh-rsa`). Sungrazer SSH tries the modern host-key algorithms first and, only
 when the device offers nothing newer, retries once offering `ssh-rsa` so the
 connection can still be made; the host key fingerprint is still verified before
 any password is sent.
@@ -414,15 +414,15 @@ the newest published release. **New version available** appears under the
 version when a newer release exists.
 
 - Update checks contact
-  `https://api.github.com/repos/SpawnInsane/switchyard-ssh/releases`. Nothing
+  `https://api.github.com/repos/SpawnInsane/sungrazer-ssh/releases`. Nothing
   else is sent, and only release metadata is read.
-- **Check for updates when Switchyard SSH starts** is on by default. Turn it off
+- **Check for updates when Sungrazer SSH starts** is on by default. Turn it off
   in the Updates section to check only on demand.
 - **Include pre-release and release-candidate versions** opts into `vX.Y.Z-rc.N`
   builds. Leave it off to follow stable releases only.
 - **Install update** downloads the signed installer for your platform, verifies
   it against the update key built into the app, installs it in place, and
-  restarts Switchyard SSH. It only runs after you confirm the download; nothing
+  restarts Sungrazer SSH. It only runs after you confirm the download; nothing
   is downloaded or executed before that.
 - **Release page** opens the GitHub release for a manual download instead.
 - Each release publishes a signed `latest.json` next to the installers. Releases
@@ -435,9 +435,9 @@ The desktop app starts with no arguments. Headless switches operate on the same
 device library:
 
 ```sh
-switchyard-ssh --list-sessions
-switchyard-ssh --export devices.json --include 'Lab/*' --exclude '*scratch*'
-switchyard-ssh --import devices.json
+sungrazer-ssh --list-sessions
+sungrazer-ssh --export devices.json --include 'Lab/*' --exclude '*scratch*'
+sungrazer-ssh --import devices.json
 ```
 
 | Switch | Purpose |
@@ -450,10 +450,14 @@ switchyard-ssh --import devices.json
 
 Filters match a device name, folder, or `folder/name` and support `*` and `?`.
 Exports never include passwords or local vault references. Set
-`SWITCHYARD_CONFIG_DIR` to point the headless switches at another device
+`SUNGRAZER_SSH_CONFIG_DIR` to point the headless switches at another device
 library. On Windows, run the executable from a terminal to see output.
 
 ## Security and license
 
 Report vulnerabilities privately using the [security policy](SECURITY.md).
-Switchyard SSH is available under the [MIT License](LICENSE.md).
+Sungrazer SSH is released under the [Mozilla Public License 2.0](LICENSE.md).
+You can use it at work, modify it, and ship it inside a commercial or closed
+product; the condition is that changes you make to Sungrazer SSH's own files
+have to be published under the same license, so a fork cannot be closed off.
+The name and logo are covered separately by the [trademark policy](TRADEMARK.md).

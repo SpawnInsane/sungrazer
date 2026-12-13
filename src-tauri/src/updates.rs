@@ -13,11 +13,11 @@ use tauri::ipc::Channel;
 use tauri::AppHandle;
 use tauri_plugin_updater::UpdaterExt;
 
-const RELEASES_URL: &str = "https://api.github.com/repos/SpawnInsane/switchyard-ssh/releases?per_page=50";
-const RELEASE_PAGE_PREFIX: &str = "https://github.com/SpawnInsane/switchyard-ssh/releases/";
-const ISSUE_FORM_PREFIX: &str = "https://github.com/SpawnInsane/switchyard-ssh/issues/new?";
-const STABLE_MANIFEST: &str = "https://github.com/SpawnInsane/switchyard-ssh/releases/latest/download/latest.json";
-const RELEASE_DOWNLOAD: &str = "https://github.com/SpawnInsane/switchyard-ssh/releases/download";
+const RELEASES_URL: &str = "https://api.github.com/repos/SpawnInsane/sungrazer-ssh/releases?per_page=50";
+const RELEASE_PAGE_PREFIX: &str = "https://github.com/SpawnInsane/sungrazer-ssh/releases/";
+const ISSUE_FORM_PREFIX: &str = "https://github.com/SpawnInsane/sungrazer-ssh/issues/new?";
+const STABLE_MANIFEST: &str = "https://github.com/SpawnInsane/sungrazer-ssh/releases/latest/download/latest.json";
+const RELEASE_DOWNLOAD: &str = "https://github.com/SpawnInsane/sungrazer-ssh/releases/download";
 
 #[derive(Debug, Deserialize, PartialEq)]
 struct Release {
@@ -160,7 +160,7 @@ fn select_error(status: u16) -> String {
 
 async fn fetch_releases() -> Result<Vec<Release>, String> {
     let client = reqwest::Client::builder()
-        .user_agent(format!("SwitchyardSSH/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("Sungrazer-SSH/{}", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(15))
         .build()
         .map_err(|_| "Could not start the update check.".to_string())?;
@@ -202,7 +202,7 @@ pub async fn check_for_update(current: String, include_prereleases: bool) -> Res
 #[tauri::command]
 pub fn open_release_page(url: String) -> Result<(), String> {
     if !valid_release_url(&url) {
-        return Err("Open a release page from the Switchyard SSH repository.".into());
+        return Err("Open a release page from the Sungrazer SSH repository.".into());
     }
     tauri_plugin_opener::open_url(url, None::<&str>).map_err(|_| "Could not open the release page in a browser.".to_string())
 }
@@ -211,7 +211,7 @@ pub fn open_release_page(url: String) -> Result<(), String> {
 #[tauri::command]
 pub fn open_issue_page(url: String) -> Result<(), String> {
     if !valid_issue_url(&url) {
-        return Err("Open an issue form from the Switchyard SSH repository.".into());
+        return Err("Open an issue form from the Sungrazer SSH repository.".into());
     }
     tauri_plugin_opener::open_url(url, None::<&str>).map_err(|_| "Could not open the issue form in a browser.".to_string())
 }
@@ -279,7 +279,7 @@ pub async fn install_update(
         .await
         .map_err(|_| "Could not read the published update manifest.".to_string())?
     else {
-        return Err("Switchyard SSH is already up to date.".into());
+        return Err("Sungrazer SSH is already up to date.".into());
     };
 
     let version = update.version.clone();
@@ -320,7 +320,7 @@ mod tests {
         Release {
             tag_name: tag.to_string(),
             name: Some(format!("Release {tag}")),
-            html_url: format!("https://github.com/SpawnInsane/switchyard-ssh/releases/tag/{tag}"),
+            html_url: format!("https://github.com/SpawnInsane/sungrazer-ssh/releases/tag/{tag}"),
             published_at: Some("2026-12-01T00:00:00Z".to_string()),
             body: Some("- notes".to_string()),
             prerelease,
@@ -365,7 +365,7 @@ mod tests {
         assert_eq!(manifest_endpoint(None).unwrap().as_str(), STABLE_MANIFEST);
         assert_eq!(
             manifest_endpoint(Some("v0.2.0-rc.1")).unwrap().as_str(),
-            "https://github.com/SpawnInsane/switchyard-ssh/releases/download/v0.2.0-rc.1/latest.json"
+            "https://github.com/SpawnInsane/sungrazer-ssh/releases/download/v0.2.0-rc.1/latest.json"
         );
         assert!(manifest_endpoint(Some("latest")).is_err());
         assert!(manifest_endpoint(Some("../../etc/passwd")).is_err());
@@ -381,29 +381,29 @@ mod tests {
 
     #[test]
     fn only_opens_release_pages_from_this_repository() {
-        assert!(valid_release_url("https://github.com/SpawnInsane/switchyard-ssh/releases/tag/v0.2.0"));
-        assert!(valid_release_url("https://github.com/SpawnInsane/switchyard-ssh/releases/latest"));
-        assert!(!valid_release_url("http://github.com/SpawnInsane/switchyard-ssh/releases/tag/v0.2.0"));
+        assert!(valid_release_url("https://github.com/SpawnInsane/sungrazer-ssh/releases/tag/v0.2.0"));
+        assert!(valid_release_url("https://github.com/SpawnInsane/sungrazer-ssh/releases/latest"));
+        assert!(!valid_release_url("http://github.com/SpawnInsane/sungrazer-ssh/releases/tag/v0.2.0"));
         assert!(!valid_release_url("https://github.com/other/repo/releases/tag/v1"));
-        assert!(!valid_release_url("https://github.com/SpawnInsane/switchyard-ssh/releases/tag/v1?x=1"));
+        assert!(!valid_release_url("https://github.com/SpawnInsane/sungrazer-ssh/releases/tag/v1?x=1"));
         assert!(!valid_release_url("javascript:alert(1)"));
-        assert!(!valid_release_url("https://github.com/SpawnInsane/switchyard-ssh/releases/"));
+        assert!(!valid_release_url("https://github.com/SpawnInsane/sungrazer-ssh/releases/"));
     }
 
     #[test]
     fn only_opens_issue_forms_from_this_repository() {
         assert!(valid_issue_url(
-            "https://github.com/SpawnInsane/switchyard-ssh/issues/new?template=bug-report.yml&title=%5BBug%5D%3A+&app-version=v0.1.0&platform=Linux"
+            "https://github.com/SpawnInsane/sungrazer-ssh/issues/new?template=bug-report.yml&title=%5BBug%5D%3A+&app-version=v0.1.0&platform=Linux"
         ));
         assert!(valid_issue_url(
-            "https://github.com/SpawnInsane/switchyard-ssh/issues/new?template=feature-request.yml&title=%5BFeature%5D%3A+"
+            "https://github.com/SpawnInsane/sungrazer-ssh/issues/new?template=feature-request.yml&title=%5BFeature%5D%3A+"
         ));
-        assert!(!valid_issue_url("https://github.com/SpawnInsane/switchyard-ssh/issues/new?"));
-        assert!(!valid_issue_url("https://github.com/SpawnInsane/switchyard-ssh/issues"));
+        assert!(!valid_issue_url("https://github.com/SpawnInsane/sungrazer-ssh/issues/new?"));
+        assert!(!valid_issue_url("https://github.com/SpawnInsane/sungrazer-ssh/issues"));
         assert!(!valid_issue_url("https://github.com/other/repo/issues/new?template=bug-report.yml"));
-        assert!(!valid_issue_url("http://github.com/SpawnInsane/switchyard-ssh/issues/new?template=bug-report.yml"));
-        assert!(!valid_issue_url("https://github.com/SpawnInsane/switchyard-ssh/issues/new?body=<script>"));
-        assert!(!valid_issue_url("https://github.com/SpawnInsane/switchyard-ssh/issues/new?body=a#fragment"));
+        assert!(!valid_issue_url("http://github.com/SpawnInsane/sungrazer-ssh/issues/new?template=bug-report.yml"));
+        assert!(!valid_issue_url("https://github.com/SpawnInsane/sungrazer-ssh/issues/new?body=<script>"));
+        assert!(!valid_issue_url("https://github.com/SpawnInsane/sungrazer-ssh/issues/new?body=a#fragment"));
         assert!(!valid_issue_url("javascript:alert(1)"));
     }
 }
