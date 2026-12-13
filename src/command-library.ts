@@ -38,7 +38,6 @@ export interface CommandTarget {
 
 export function bindCommandLibrary(defaultTarget: () => CommandTarget | null) {
   const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const library = get<HTMLDialogElement>("commands-dialog");
   const editor = get<HTMLDialogElement>("command-editor");
   const removal = get<HTMLDialogElement>("remove-command");
   const form = get<HTMLFormElement>("command-form");
@@ -100,7 +99,6 @@ export function bindCommandLibrary(defaultTarget: () => CommandTarget | null) {
           hint.textContent = "Open a terminal session to review a saved command.";
           return;
         }
-        library.close();
         target.review(command.name, command.body);
       };
       const editCommand = () => showEditor(command);
@@ -130,15 +128,13 @@ export function bindCommandLibrary(defaultTarget: () => CommandTarget | null) {
     if (!visible.length) list.textContent = needle ? "No matching commands." : "No saved commands yet.";
   }
 
+  /** Render the library into its settings pane. */
   function open(session = defaultTarget()) {
     target = session;
     filter.value = "";
     hint.textContent = "";
     render();
-    library.showModal();
-    filter.focus();
   }
-  get("command-library").addEventListener("click", () => open());
   bindContextMenu(list, get("new-command"), (event, anchor) => openContextMenu(event, anchor, "Command library", [
     [{ label: "New command…", run: () => showEditor(null) }],
     [

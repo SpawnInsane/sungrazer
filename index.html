@@ -64,30 +64,23 @@
               </select>
             </label>
             <button class="button secondary" id="manage-sessions" type="button">Active sessions</button>
+            <button type="button" class="icon-button" id="terminal-find" title="Find in terminal (Ctrl+Shift+F)" aria-label="Find in terminal" data-icon="search"></button>
             <details id="tools-menu" class="tools-menu">
               <summary class="button secondary">Tools</summary>
               <div class="tools-popover">
                 <button type="button" id="local-shell">Local shell</button>
                 <button type="button" id="serial-console">Serial console</button>
                 <button type="button" id="command-window" aria-pressed="false">Command window</button>
-                <button type="button" id="terminal-find">Find in terminal</button>
                 <button type="button" id="terminal-hex">Inspect received bytes</button>
                 <button type="button" id="compose-terminal">Compose input</button>
-                <button type="button" id="command-library">Command library</button>
-                <button type="button" id="credential-vault">Credential vault</button>
-                <button type="button" id="keywords-tool">Keyword highlighting</button>
                 <button type="button" id="session-logging">Start session log</button>
                 <button type="button" id="export-transcript">Save transcript</button>
                 <button type="button" id="print-transcript">Print transcript</button>
-                <button type="button" id="known-hosts">Known hosts</button>
-                <button type="button" id="import-devices">Import devices</button>
-                <button type="button" id="export-devices">Export devices</button>
-                <button type="button" id="terminal-settings">Terminal settings</button>
-                <button type="button" id="connection-defaults">Connection defaults</button>
-                <button type="button" id="check-updates">Check for updates</button>
                 <button type="button" id="open-notes">Scratchpad</button>
               </div>
             </details>
+            <button type="button" class="icon-button settings-button" id="open-settings" title="Settings (Ctrl+,)" aria-label="Settings" aria-haspopup="dialog" data-icon="gear"></button>
+
           </div>
         </header>
         <div class="tab-bar" id="tab-bar" hidden>
@@ -158,147 +151,7 @@
     </div>
 
     <dialog id="connection-dialog" aria-labelledby="dialog-title">
-      <form id="connection-form">
-        <header class="dialog-header">
-          <h2 id="dialog-title"></h2>
-          <button type="button" class="icon-button" id="dialog-close" aria-label="Close dialog" data-icon="close"></button>
-        </header>
-        <div class="dialog-fields">
-          <label id="field-quick-save" hidden><input type="checkbox" id="quick-save"> Save to device library</label>
-          <label id="field-name">Device name<input id="name" name="name" maxlength="80" placeholder="Core switch"></label>
-          <label id="field-host">Host or SSH alias<input id="host" name="host" maxlength="253" placeholder="router.example.net" autocomplete="off" spellcheck="false" required></label>
-          <div class="field-row">
-            <label>Username <span class="optional">Optional</span><input name="username" maxlength="128" placeholder="SSH default" autocomplete="off" spellcheck="false"></label>
-            <label>Port <span class="optional">Optional</span><input type="number" name="port" min="1" max="65535" placeholder="SSH default"></label>
-          </div>
-          <label id="field-group">Folder <span class="optional">Optional</span><input name="group" maxlength="60" placeholder="Lab / Switches"></label>
-          <label id="field-description" hidden>Description<input name="description" maxlength="250" placeholder="Role or location"></label>
-          <label id="field-credential" hidden>Saved login
-            <select name="credentialId" id="device-credential"><option value="">Use OpenSSH authentication</option></select>
-          </label>
-          <label id="field-protocol">Protocol
-            <select id="protocol"><option value="ssh">SSH terminal</option><option value="sftp">SFTP</option><option value="telnet">Telnet</option><option value="raw">Raw TCP</option></select>
-          </label>
-          <label id="field-device-protocol">Protocol
-            <select name="protocol" id="device-protocol">
-              <option value="ssh">SSH</option>
-              <option value="sftp">SFTP</option>
-              <option value="telnet">Telnet</option>
-              <option value="raw">Raw TCP</option>
-            </select>
-          </label>
-          <details id="connection-options" class="connection-options">
-            <summary>SSH options</summary>
-            <div class="option-fields">
-              <label>Identity file<input name="identityFile" maxlength="4096" placeholder="OpenSSH private key path"></label>
-              <label>Certificate file<input name="certificateFile" maxlength="4096" placeholder="OpenSSH certificate path"></label>
-              <label>Jump host<input name="jumpHost" maxlength="253" placeholder="Hostname or OpenSSH alias"></label>
-              <label>Key exchange
-                <select name="keyExchange" id="key-exchange">
-                  <option value="default">OpenSSH default</option>
-                  <option value="post-quantum">Post-quantum preferred</option>
-                  <option value="post-quantum-only">Post-quantum only</option>
-                </select>
-              </label>
-              <p class="hint" id="key-exchange-hint">Checking the OpenSSH client for post-quantum key exchange…</p>
-              <div class="field-row">
-                <label>Keepalive (seconds)<input name="keepAlive" type="number" min="1" max="3600"></label>
-                <label>Local SOCKS port<input name="socksPort" type="number" min="1" max="65535"></label>
-              </div>
-              <div class="check-options">
-                <label><input name="compression" type="checkbox"> Compression</label>
-                <label><input name="forwardAgent" type="checkbox"> Agent forwarding</label>
-                <label><input name="forwardX11" type="checkbox"> X11 forwarding</label>
-              </div>
-              <label>TCP forwarding
-                <select name="forwardDirection" id="forward-direction">
-                  <option value="">Use OpenSSH config</option>
-                  <option value="local">Local to remote</option>
-                  <option value="remote">Remote to local</option>
-                </select>
-              </label>
-              <div id="forward-fields" class="option-fields" hidden>
-                <label>Destination host<input name="forwardHost" maxlength="253" placeholder="127.0.0.1"></label>
-                <div class="field-row">
-                  <label>Listen port<input name="listenPort" type="number" min="1" max="65535"></label>
-                  <label>Destination port<input name="targetPort" type="number" min="1" max="65535"></label>
-                </div>
-                <p>The requested listener binds to loopback.</p>
-              </div>
-            </div>
-          </details>
-          <details id="device-terminal-options" class="connection-options">
-            <summary>Terminal preferences</summary>
-            <div class="option-fields">
-              <div class="field-row">
-                <label>Color scheme<select name="terminalTheme"><option value="">App default</option><option value="dark">Switchyard dark</option><option value="light">Light</option><option value="solarized">Solarized dark</option><option value="system">Follow system</option></select></label>
-                <label>Cursor<select name="terminalCursor"><option value="">Default</option><option value="block">Block</option><option value="bar">Bar</option><option value="underline">Underline</option></select></label>
-              </div>
-              <div class="field-row">
-                <label>Font size<input name="terminalFontSize" type="number" min="10" max="32" placeholder="App default"></label>
-                <label>Scrollback lines<input name="terminalScrollback" type="number" min="100" max="128000" placeholder="App default"></label>
-              </div>
-              <div class="field-row">
-                <label>Columns<input name="terminalColumns" type="number" min="2" max="1000" placeholder="Fit window"></label>
-                <label>Rows<input name="terminalRows" type="number" min="1" max="500" placeholder="Fit window"></label>
-              </div>
-              <label>Terminal emulation<select name="terminalTerm"><option value="">Default (xterm-256color)</option><option value="xterm-256color">xterm (256 colors)</option><option value="xterm">xterm</option><option value="vt100">VT100</option><option value="vt102">VT102</option><option value="vt220">VT220</option><option value="vt320">VT320</option><option value="ansi">ANSI</option><option value="scoansi">SCO ANSI</option><option value="linux">Linux console</option><option value="dumb">Dumb terminal</option></select></label>
-              <p>The SSH terminal type sets TERM on the device. Telnet negotiates the same value.</p>
-            </div>
-          </details>
-          <details id="device-logon-options" class="connection-options">
-            <summary>Logon actions</summary>
-            <div class="option-fields">
-              <label class="checkbox-line"><input name="logonEnabled" type="checkbox" checked> Run these actions automatically when connecting</label>
-              <label>Initial command<input name="initialCommand" maxlength="4000" placeholder="show version" spellcheck="false"></label>
-              <label class="checkbox-line"><input name="sendInitialCarriageReturn" type="checkbox"> Send a carriage return after connecting</label>
-              <label>Expect / send steps
-                <textarea name="expectSend" rows="4" placeholder="Username: =&gt; admin&#10;Password: =&gt; secret&#10;Router# =&gt; enable&#10;Password: =&gt; secret :: 15000" spellcheck="false"></textarea>
-              </label>
-              <p>One step per line: <code>expect =&gt; send</code>, optionally <code>:: milliseconds</code> for the timeout. Use <code>\r</code> and <code>\n</code> in responses.</p>
-            </div>
-          </details>
-          <details id="device-logging-options" class="connection-options">
-            <summary>Logging</summary>
-            <div class="option-fields">
-              <div class="field-row">
-                <label>Log format<select name="logMode"><option value="raw">Raw bytes</option><option value="screen">Screen text</option></select></label>
-                <label>File name<input name="logFilename" maxlength="120" placeholder="switchyard-%h-%Y%m%d.log" spellcheck="false"></label>
-              </div>
-              <div class="check-options">
-                <label><input name="logStartOnConnect" type="checkbox"> Start logging on connect</label>
-                <label><input name="logTimestamp" type="checkbox"> Timestamp each line</label>
-                <label><input name="logMidnightRollover" type="checkbox"> New file at midnight</label>
-                <label><input name="logUniqueName" type="checkbox" checked> Never overwrite a log</label>
-                <label><input name="logAppend" type="checkbox"> Append to an existing file</label>
-              </div>
-              <p>Logs can contain commands or sensitive values echoed by the remote terminal. %h is the host; date tokens such as %Y%m%d are supported.</p>
-            </div>
-          </details>
-          <p class="form-error" id="form-error" role="alert" hidden></p>
-        </div>
-        <footer class="dialog-footer">
-          <button type="button" class="button danger" id="delete-device" hidden>Remove device</button>
-          <button type="button" class="button secondary" id="reset-connection-defaults" hidden>Reset defaults</button>
-          <div class="dialog-actions">
-            <button type="button" class="button secondary" id="dialog-cancel">Cancel</button>
-            <button type="submit" class="button primary" id="dialog-submit"></button>
-          </div>
-        </footer>
-      </form>
-    </dialog>
-    <dialog id="vault-dialog" aria-labelledby="vault-title">
-      <header class="dialog-header"><h2 id="vault-title">Credential vault</h2>
-        <button type="button" class="icon-button" data-dismiss="vault-dialog" aria-label="Close credential vault" data-icon="close"></button>
-      </header>
-      <div class="dialog-fields">
-        <div class="inline-controls"><input id="vault-search" type="search" aria-label="Filter saved logins" placeholder="Find a saved login">
-          <button type="button" id="new-credential" class="button secondary">New login</button>
-        </div>
-        <div id="vault-entries"></div>
-        <p class="hint">Logins imported with a session stay with that session and are not listed here.</p>
-        <p id="vault-status" role="status"></p>
-      </div>
+      <div id="connection-dialog-slot"></div>
     </dialog>
     <dialog id="credential-editor" aria-labelledby="credential-editor-title">
       <form id="credential-form">
@@ -446,48 +299,302 @@
         <p class="form-error" id="workspace-error" role="alert" hidden></p>
       </div>
     </dialog>
-    <dialog id="settings-dialog" aria-labelledby="settings-title">
-      <form id="terminal-settings-form">
-        <header class="dialog-header"><h2 id="settings-title">Terminal settings</h2></header>
-        <div class="dialog-fields">
-          <label>Color scheme
-            <select name="theme" id="terminal-theme"><option value="dark">Switchyard dark</option><option value="light">Light</option><option value="solarized">Solarized dark</option><option value="system">Follow system</option></select>
-          </label>
-          <div class="field-row">
-            <label>Font size<input name="fontSize" id="terminal-font-size" type="number" min="10" max="32" required></label>
-            <label>Scrollback lines<input name="scrollback" id="terminal-scrollback" type="number" min="100" max="128000" required></label>
+    <dialog id="settings-window" class="settings-window" aria-labelledby="settings-window-title">
+      <div class="settings-shell">
+        <header class="settings-window-header">
+          <h2 id="settings-window-title">Settings</h2>
+          <span class="settings-version" id="settings-version"></span>
+          <button type="button" class="icon-button" data-dismiss="settings-window" aria-label="Close settings" data-icon="close"></button>
+        </header>
+        <div class="settings-window-body">
+          <aside class="settings-rail">
+            <div class="settings-search">
+              <span class="settings-search-icon" data-icon="search"></span>
+              <input id="settings-search" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false">
+              <button type="button" class="icon-button settings-search-clear" id="settings-search-clear" aria-label="Clear settings search" data-icon="close" hidden></button>
+            </div>
+            <nav id="settings-sections" class="settings-sections" aria-label="Settings sections"></nav>
+            <p class="settings-no-results" id="settings-no-results" role="status" hidden>No settings match that search.</p>
+          </aside>
+          <div id="settings-panes" class="settings-panes">
+            <section class="settings-pane" id="settings-pane-terminal" data-settings-pane="terminal" aria-labelledby="settings-pane-terminal-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-terminal-title">Terminal</h3>
+                <p class="settings-pane-hint">Colour scheme, font size, scrollback, and startup behaviour for every session.</p>
+              </header>
+              <div class="settings-pane-body">
+                <label class="settings-field">Colour scheme
+                  <select id="terminal-theme"><option value="dark">Switchyard dark</option><option value="light">Light</option><option value="solarized">Solarized dark</option><option value="system">Follow system</option></select>
+                </label>
+                <div class="settings-field-row">
+                  <label class="settings-field">Font size<input id="terminal-font-size" type="number" min="10" max="32" required></label>
+                  <label class="settings-field">Scrollback lines<input id="terminal-scrollback" type="number" min="100" max="128000" required></label>
+                </div>
+                <label class="settings-check"><input type="checkbox" id="reopen-devices"> Reconnect to open saved device tabs on startup</label>
+                <p class="settings-note">Changes apply immediately. A saved device can override these values with its own terminal preferences.</p>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-connection" data-settings-pane="connection" aria-labelledby="settings-pane-connection-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-connection-title">Connection defaults</h3>
+                <p class="settings-pane-hint">Prefill SSH options and terminal preferences for new devices.</p>
+                <p id="connection-defaults-status" class="settings-status" role="status"></p>
+              </header>
+              <div class="settings-pane-body">
+                <div id="connection-form-slot">
+              <form id="connection-form">
+                <header class="dialog-header">
+                  <h2 id="dialog-title"></h2>
+                  <button type="button" class="icon-button" id="dialog-close" aria-label="Close dialog" data-icon="close"></button>
+                </header>
+                <div class="dialog-fields">
+                  <label id="field-quick-save" hidden><input type="checkbox" id="quick-save"> Save to device library</label>
+                  <label id="field-name">Device name<input id="name" name="name" maxlength="80" placeholder="Core switch"></label>
+                  <label id="field-host">Host or SSH alias<input id="host" name="host" maxlength="253" placeholder="router.example.net" autocomplete="off" spellcheck="false" required></label>
+                  <div class="field-row">
+                    <label>Username <span class="optional">Optional</span><input name="username" maxlength="128" placeholder="SSH default" autocomplete="off" spellcheck="false"></label>
+                    <label>Port <span class="optional">Optional</span><input type="number" name="port" min="1" max="65535" placeholder="SSH default"></label>
+                  </div>
+                  <label id="field-group">Folder <span class="optional">Optional</span><input name="group" maxlength="60" placeholder="Lab / Switches"></label>
+                  <label id="field-description" hidden>Description<input name="description" maxlength="250" placeholder="Role or location"></label>
+                  <label id="field-credential" hidden>Saved login
+                    <select name="credentialId" id="device-credential"><option value="">Use OpenSSH authentication</option></select>
+                  </label>
+                  <label id="field-protocol">Protocol
+                    <select id="protocol"><option value="ssh">SSH terminal</option><option value="sftp">SFTP</option><option value="telnet">Telnet</option><option value="raw">Raw TCP</option></select>
+                  </label>
+                  <label id="field-device-protocol">Protocol
+                    <select name="protocol" id="device-protocol">
+                      <option value="ssh">SSH</option>
+                      <option value="sftp">SFTP</option>
+                      <option value="telnet">Telnet</option>
+                      <option value="raw">Raw TCP</option>
+                    </select>
+                  </label>
+                  <details id="connection-options" class="connection-options">
+                    <summary>SSH options</summary>
+                    <div class="option-fields">
+                      <label>Identity file<input name="identityFile" maxlength="4096" placeholder="OpenSSH private key path"></label>
+                      <label>Certificate file<input name="certificateFile" maxlength="4096" placeholder="OpenSSH certificate path"></label>
+                      <label>Jump host<input name="jumpHost" maxlength="253" placeholder="Hostname or OpenSSH alias"></label>
+                      <label>Key exchange
+                        <select name="keyExchange" id="key-exchange">
+                          <option value="default">OpenSSH default</option>
+                          <option value="post-quantum">Post-quantum preferred</option>
+                          <option value="post-quantum-only">Post-quantum only</option>
+                        </select>
+                      </label>
+                      <p class="hint" id="key-exchange-hint">Checking the OpenSSH client for post-quantum key exchange…</p>
+                      <div class="field-row">
+                        <label>Keepalive (seconds)<input name="keepAlive" type="number" min="1" max="3600"></label>
+                        <label>Local SOCKS port<input name="socksPort" type="number" min="1" max="65535"></label>
+                      </div>
+                      <div class="check-options">
+                        <label><input name="compression" type="checkbox"> Compression</label>
+                        <label><input name="forwardAgent" type="checkbox"> Agent forwarding</label>
+                        <label><input name="forwardX11" type="checkbox"> X11 forwarding</label>
+                      </div>
+                      <label>TCP forwarding
+                        <select name="forwardDirection" id="forward-direction">
+                          <option value="">Use OpenSSH config</option>
+                          <option value="local">Local to remote</option>
+                          <option value="remote">Remote to local</option>
+                        </select>
+                      </label>
+                      <div id="forward-fields" class="option-fields" hidden>
+                        <label>Destination host<input name="forwardHost" maxlength="253" placeholder="127.0.0.1"></label>
+                        <div class="field-row">
+                          <label>Listen port<input name="listenPort" type="number" min="1" max="65535"></label>
+                          <label>Destination port<input name="targetPort" type="number" min="1" max="65535"></label>
+                        </div>
+                        <p>The requested listener binds to loopback.</p>
+                      </div>
+                    </div>
+                  </details>
+                  <details id="device-terminal-options" class="connection-options">
+                    <summary>Terminal preferences</summary>
+                    <div class="option-fields">
+                      <div class="field-row">
+                        <label>Color scheme<select name="terminalTheme"><option value="">App default</option><option value="dark">Switchyard dark</option><option value="light">Light</option><option value="solarized">Solarized dark</option><option value="system">Follow system</option></select></label>
+                        <label>Cursor<select name="terminalCursor"><option value="">Default</option><option value="block">Block</option><option value="bar">Bar</option><option value="underline">Underline</option></select></label>
+                      </div>
+                      <div class="field-row">
+                        <label>Font size<input name="terminalFontSize" type="number" min="10" max="32" placeholder="App default"></label>
+                        <label>Scrollback lines<input name="terminalScrollback" type="number" min="100" max="128000" placeholder="App default"></label>
+                      </div>
+                      <div class="field-row">
+                        <label>Columns<input name="terminalColumns" type="number" min="2" max="1000" placeholder="Fit window"></label>
+                        <label>Rows<input name="terminalRows" type="number" min="1" max="500" placeholder="Fit window"></label>
+                      </div>
+                      <label>Terminal emulation<select name="terminalTerm"><option value="">Default (xterm-256color)</option><option value="xterm-256color">xterm (256 colors)</option><option value="xterm">xterm</option><option value="vt100">VT100</option><option value="vt102">VT102</option><option value="vt220">VT220</option><option value="vt320">VT320</option><option value="ansi">ANSI</option><option value="scoansi">SCO ANSI</option><option value="linux">Linux console</option><option value="dumb">Dumb terminal</option></select></label>
+                      <p>The SSH terminal type sets TERM on the device. Telnet negotiates the same value.</p>
+                    </div>
+                  </details>
+                  <details id="device-logon-options" class="connection-options">
+                    <summary>Logon actions</summary>
+                    <div class="option-fields">
+                      <label class="checkbox-line"><input name="logonEnabled" type="checkbox" checked> Run these actions automatically when connecting</label>
+                      <label>Initial command<input name="initialCommand" maxlength="4000" placeholder="show version" spellcheck="false"></label>
+                      <label class="checkbox-line"><input name="sendInitialCarriageReturn" type="checkbox"> Send a carriage return after connecting</label>
+                      <label>Expect / send steps
+                        <textarea name="expectSend" rows="4" placeholder="Username: =&gt; admin&#10;Password: =&gt; secret&#10;Router# =&gt; enable&#10;Password: =&gt; secret :: 15000" spellcheck="false"></textarea>
+                      </label>
+                      <p>One step per line: <code>expect =&gt; send</code>, optionally <code>:: milliseconds</code> for the timeout. Use <code>\r</code> and <code>\n</code> in responses.</p>
+                    </div>
+                  </details>
+                  <details id="device-logging-options" class="connection-options">
+                    <summary>Logging</summary>
+                    <div class="option-fields">
+                      <div class="field-row">
+                        <label>Log format<select name="logMode"><option value="raw">Raw bytes</option><option value="screen">Screen text</option></select></label>
+                        <label>File name<input name="logFilename" maxlength="120" placeholder="switchyard-%h-%Y%m%d.log" spellcheck="false"></label>
+                      </div>
+                      <div class="check-options">
+                        <label><input name="logStartOnConnect" type="checkbox"> Start logging on connect</label>
+                        <label><input name="logTimestamp" type="checkbox"> Timestamp each line</label>
+                        <label><input name="logMidnightRollover" type="checkbox"> New file at midnight</label>
+                        <label><input name="logUniqueName" type="checkbox" checked> Never overwrite a log</label>
+                        <label><input name="logAppend" type="checkbox"> Append to an existing file</label>
+                      </div>
+                      <p>Logs can contain commands or sensitive values echoed by the remote terminal. %h is the host; date tokens such as %Y%m%d are supported.</p>
+                    </div>
+                  </details>
+                  <p class="form-error" id="form-error" role="alert" hidden></p>
+                </div>
+                <footer class="dialog-footer">
+                  <button type="button" class="button danger" id="delete-device" hidden>Remove device</button>
+                  <button type="button" class="button secondary" id="reset-connection-defaults" hidden>Reset defaults</button>
+                  <div class="dialog-actions">
+                    <button type="button" class="button secondary" id="dialog-cancel">Cancel</button>
+                    <button type="submit" class="button primary" id="dialog-submit"></button>
+                  </div>
+                </footer>
+              </form>
+                </div>
+                <p class="settings-note">Saved devices keep their own values; defaults only seed new connections.</p>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-commands" data-settings-pane="commands" aria-labelledby="settings-pane-commands-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-commands-title">Command library</h3>
+                <p class="settings-pane-hint">Reusable commands, grouped into folders and shared between sessions.</p>
+              </header>
+              <div class="settings-pane-body settings-pane-fill">
+                <div class="inline-controls">
+                  <input id="command-filter" type="search" aria-label="Find saved commands" placeholder="Find by name or folder">
+                  <button type="button" class="button secondary" id="new-command">New command</button>
+                </div>
+                <div id="saved-commands" class="settings-scroll"></div>
+                <p id="command-library-status" role="status"></p>
+                <div class="inline-controls">
+                  <input id="command-import-file" type="file" accept=".json,application/json" hidden>
+                  <button type="button" class="button small secondary" id="import-commands">Import commands</button>
+                  <button type="button" class="button small secondary" id="export-commands">Export commands</button>
+                </div>
+                <p class="settings-note">Saved commands are stored on this device. Passwords belong in the terminal prompt, not in a command.</p>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-keywords" data-settings-pane="keywords" aria-labelledby="settings-pane-keywords-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-keywords-title">Keyword highlighting</h3>
+                <p class="settings-pane-hint">Named keyword sets that colour matching terminal output.</p>
+              </header>
+              <div class="settings-pane-body">
+                <div id="keyword-sets"></div>
+                <p id="keyword-import-status" class="library-message" role="status"></p>
+                <form id="keyword-form" class="dialog-fields settings-form">
+                  <h3 id="keyword-editor-title">Add keyword set</h3>
+                  <div class="field-row">
+                    <label>Name<input id="keyword-name" maxlength="60" required autocomplete="off"></label>
+                    <label class="checkbox-line"><input type="checkbox" id="keyword-enabled" checked> Enabled</label>
+                  </div>
+                  <label>Keywords<textarea id="keyword-rules" rows="6" placeholder="CPU load | #ff6b6b | bold&#10;ERROR | #ffcc00" spellcheck="false"></textarea></label>
+                  <p>One keyword per line: <code>text | #rrggbb | bold | case | regex</code>. Colour and flags are optional; <code>regex</code> treats the text as a regular expression.</p>
+                  <p class="form-error" id="keyword-error" role="alert" hidden></p>
+                  <div class="inline-controls">
+                    <button type="button" class="button small secondary" id="keyword-import">Import .ini file</button>
+                    <input id="keyword-import-file" type="file" accept=".ini,text/plain" multiple hidden>
+                    <button type="button" class="button small secondary" id="keyword-reset">New set</button>
+                    <button type="submit" class="button primary small">Save set</button>
+                  </div>
+                </form>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-vault" data-settings-pane="vault" aria-labelledby="settings-pane-vault-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-vault-title">Credential vault</h3>
+                <p class="settings-pane-hint">Saved logins used by devices and Express connect.</p>
+              </header>
+              <div class="settings-pane-body settings-pane-fill">
+                <div class="inline-controls">
+                  <input id="vault-search" type="search" aria-label="Filter saved logins" placeholder="Find a saved login">
+                  <button type="button" id="new-credential" class="button secondary">New login</button>
+                </div>
+                <div id="vault-entries" class="settings-scroll"></div>
+                <p id="vault-status" role="status"></p>
+                <p class="settings-note">Logins imported with a session stay with that session and are not listed here. Passwords live in the operating system credential store.</p>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-known-hosts" data-settings-pane="known-hosts" aria-labelledby="settings-pane-known-hosts-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-known-hosts-title">Known hosts</h3>
+                <p class="settings-pane-hint">Review and remove entries from the OpenSSH known_hosts file.</p>
+              </header>
+              <div class="settings-pane-body settings-pane-fill">
+                <div class="inline-controls">
+                  <input id="known-hosts-search" type="search" aria-label="Filter known hosts" placeholder="Filter by host, key type, or fingerprint">
+                  <button type="button" class="button small secondary" id="known-hosts-refresh">Refresh</button>
+                </div>
+                <div id="known-hosts-list" class="known-hosts-list settings-scroll"></div>
+                <p id="known-hosts-status" role="status"></p>
+                <p class="settings-note">Entries come from <code>~/.ssh/known_hosts</code>. Removing one leaves a comment so the change stays auditable.</p>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-transfer" data-settings-pane="transfer" aria-labelledby="settings-pane-transfer-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-transfer-title">Import and export</h3>
+                <p class="settings-pane-hint">Move saved devices between Switchyard SSH and other tools.</p>
+              </header>
+              <div class="settings-pane-body">
+                <button type="button" class="settings-launch" id="import-devices">
+                  <span class="settings-launch-label">Import devices</span>
+                  <span class="settings-launch-hint">Read a Switchyard JSON backup, a CSV or TSV file, or another client's export.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+                <button type="button" class="settings-launch" id="export-devices">
+                  <span class="settings-launch-label">Export devices</span>
+                  <span class="settings-launch-hint">Write a JSON backup, optionally protected by a passphrase. Passwords are never included.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-updates" data-settings-pane="updates" aria-labelledby="settings-pane-updates-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-updates-title">Updates</h3>
+                <p class="settings-pane-hint">Check GitHub for new releases and choose which channels to follow.</p>
+              </header>
+              <div class="settings-pane-body">
+                <p class="update-current" id="update-current"></p>
+                <div class="inline-controls">
+                  <button type="button" class="button secondary" id="update-check">Check now</button>
+                  <span id="update-status" role="status"></span>
+                </div>
+                <div id="update-result" hidden>
+                  <h4 class="update-version" id="update-version"></h4>
+                  <p class="update-current" id="update-published"></p>
+                  <pre class="update-notes" id="update-notes"></pre>
+                </div>
+                <label class="settings-check"><input type="checkbox" id="update-auto"> Check for updates when Switchyard SSH starts</label>
+                <label class="settings-check"><input type="checkbox" id="update-prereleases"> Include pre-release and release-candidate versions</label>
+                <div class="inline-controls">
+                  <button type="button" class="button secondary" id="update-open" disabled>Release page</button>
+                  <button type="button" class="button primary" id="update-install" disabled>Install update</button>
+                </div>
+              </div>
+            </section>
           </div>
-          <label><input type="checkbox" id="reopen-devices"> Reconnect to open saved device tabs on startup</label>
         </div>
-        <footer class="dialog-footer"><div class="dialog-actions">
-          <button type="button" class="button secondary" data-dismiss="settings-dialog">Cancel</button>
-          <button type="submit" class="button primary">Apply</button>
-        </div></footer>
-      </form>
-    </dialog>
-    <dialog id="update-dialog" aria-labelledby="update-title">
-      <header class="dialog-header"><h2 id="update-title">Updates</h2>
-        <button type="button" class="icon-button" data-dismiss="update-dialog" aria-label="Close updates" data-icon="close"></button>
-      </header>
-      <div class="dialog-fields">
-        <p class="update-current" id="update-current"></p>
-        <div class="inline-controls">
-          <button type="button" class="button secondary" id="update-check">Check now</button>
-          <span id="update-status" role="status"></span>
-        </div>
-        <div id="update-result" hidden>
-          <h3 id="update-version"></h3>
-          <p class="update-current" id="update-published"></p>
-          <pre class="update-notes" id="update-notes"></pre>
-        </div>
-        <label><input type="checkbox" id="update-auto"> Check for updates when Switchyard SSH starts</label>
-        <label><input type="checkbox" id="update-prereleases"> Include pre-release and release-candidate versions</label>
       </div>
-      <footer class="dialog-footer"><div class="dialog-actions">
-        <button type="button" class="button secondary" data-dismiss="update-dialog">Close</button>
-        <button type="button" class="button secondary" id="update-open" disabled>Release page</button>
-        <button type="button" class="button primary" id="update-install" disabled>Install update</button>
-      </div></footer>
     </dialog>
     <dialog id="update-install-dialog" aria-labelledby="update-install-title">
       <header class="dialog-header"><h2 id="update-install-title">Install update</h2></header>
@@ -559,23 +666,6 @@
           <button type="submit" class="button primary" id="apply-bulk-devices">Apply</button>
         </div></footer>
       </form>
-    </dialog>
-    <dialog id="commands-dialog" aria-labelledby="commands-title">
-      <header class="dialog-header"><h2 id="commands-title">Command library</h2>
-        <button type="button" class="icon-button" data-dismiss="commands-dialog" aria-label="Close command library" data-icon="close"></button>
-      </header>
-      <div class="dialog-fields">
-        <div class="inline-controls"><input id="command-filter" type="search" aria-label="Find saved commands" placeholder="Find by name or folder">
-          <button type="button" class="button secondary" id="new-command">New command</button>
-        </div>
-        <div id="saved-commands"></div>
-        <p id="command-library-status" role="status"></p>
-      </div>
-      <footer class="dialog-footer"><div class="dialog-actions">
-        <input id="command-import-file" type="file" accept=".json,application/json" hidden>
-        <button type="button" class="button secondary" id="import-commands">Import commands</button>
-        <button type="button" class="button secondary" id="export-commands">Export commands</button>
-      </div></footer>
     </dialog>
     <dialog id="command-editor" aria-labelledby="command-editor-title">
       <form id="command-form">
@@ -650,32 +740,6 @@
         <button type="button" class="button primary" data-dismiss="log-dialog">Done</button>
       </div></footer>
     </dialog>
-    <dialog id="keywords-dialog" aria-labelledby="keywords-title">
-      <header class="dialog-header">
-        <h2 id="keywords-title">Keyword highlighting</h2>
-        <button type="button" class="icon-button" data-dismiss="keywords-dialog" aria-label="Close keyword highlighting" data-icon="close"></button>
-      </header>
-      <div class="dialog-fields">
-        <div id="keyword-sets"></div>
-        <p id="keyword-import-status" class="library-message" role="status"></p>
-        <form id="keyword-form" class="dialog-fields">
-          <h3 id="keyword-editor-title">Add keyword set</h3>
-          <div class="field-row">
-            <label>Name<input id="keyword-name" maxlength="60" required autocomplete="off"></label>
-            <label class="checkbox-line"><input type="checkbox" id="keyword-enabled" checked> Enabled</label>
-          </div>
-          <label>Keywords<textarea id="keyword-rules" rows="6" placeholder="CPU load | #ff6b6b | bold&#10;ERROR | #ffcc00" spellcheck="false"></textarea></label>
-          <p>One keyword per line: <code>text | #rrggbb | bold | case | regex</code>. Colour and flags are optional; <code>regex</code> treats the text as a regular expression.</p>
-          <p class="form-error" id="keyword-error" role="alert" hidden></p>
-          <div class="inline-controls">
-            <button type="button" class="button small secondary" id="keyword-import">Import .ini file</button>
-            <input id="keyword-import-file" type="file" accept=".ini,text/plain" multiple hidden>
-            <button type="button" class="button small secondary" id="keyword-reset">New set</button>
-            <button type="submit" class="button primary small">Save set</button>
-          </div>
-        </form>
-      </div>
-    </dialog>
     <dialog id="button-editor" aria-labelledby="button-editor-title">
       <header class="dialog-header">
         <h2 id="button-editor-title">Button bar</h2>
@@ -698,21 +762,6 @@
             <button type="submit" class="button primary small">Save button</button>
           </div>
         </form>
-      </div>
-    </dialog>
-    <dialog id="known-hosts-dialog" aria-labelledby="known-hosts-title">
-      <header class="dialog-header">
-        <h2 id="known-hosts-title">Known hosts</h2>
-        <button type="button" class="icon-button" data-dismiss="known-hosts-dialog" aria-label="Close known hosts" data-icon="close"></button>
-      </header>
-      <div class="dialog-fields">
-        <div class="inline-controls">
-          <input id="known-hosts-search" type="search" aria-label="Filter known hosts" placeholder="Filter by host, key type, or fingerprint">
-          <button type="button" class="button small secondary" id="known-hosts-refresh">Refresh</button>
-        </div>
-        <div id="known-hosts-list" class="known-hosts-list"></div>
-        <p id="known-hosts-status" role="status"></p>
-        <p class="hint">Entries come from <code>~/.ssh/known_hosts</code>. Removing one leaves a comment so the change stays auditable.</p>
       </div>
     </dialog>
     <dialog id="remove-dialog" aria-labelledby="remove-title">
