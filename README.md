@@ -23,7 +23,7 @@ sessions at once, and keep credentials in the operating system credential store
 instead of in a spreadsheet. SSH and SFTP use the system OpenSSH client. The
 backend is Rust with Tauri 2 and the terminal front end is xterm.js.
 
-<p align="center"><img src="docs/media/hero.png" alt="Switchyard SSH workspace: a device library on the left, a live SSH session to a Unraid server on the right, and the session security badge in the status bar" width="900"></p>
+<p align="center"><img src="docs/media/hero.png" alt="Switchyard SSH workspace: a device library on the left, a live SSH session to a lab server on the right, and the session security badge in the status bar" width="900"></p>
 
 ## Contents
 
