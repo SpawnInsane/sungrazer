@@ -7,4 +7,4 @@
 - The command line is now `sungrazer-ssh`: use `sungrazer-ssh --list-sessions`, `sungrazer-ssh --export`, and `sungrazer-ssh --import`, and set `SUNGRAZER_SSH_CONFIG_DIR` to point the headless commands at another device library.
 - The repository, the installer, and the app window now use the Sungrazer SSH name, so a new install sits beside the old one instead of updating it.
 - The README screenshots are re-shot for Sungrazer SSH: the sidebar header, the Settings window, the session editor with its SSH options, and the status bar security badge all show the current name and layout, captured from a demo device library.
-- Sungrazer SSH now identifies itself as `dev.sungrazer.ssh` under the sungrazer.dev domain instead of a personal namespace. The device library folder and the operating-system credential entry move to the new identifier with it.
+- Sungrazer SSH now identifies itself as `dev.sungrazer.ssh` under the sungrazer.dev domain instead of a personal namespace. Your device library and saved passwords are carried over from the previous identifier the first time you launch, so nothing has to be re-entered.
