@@ -25,22 +25,29 @@ jobs:
       - name: Test the changed-path classifier
         run: node .github/scripts/detect-program-changes.test.cjs
 
-      # Only the merge itself counts: the change this promotion adds to main,
-      # compared with the previous main tip. A merge that only touches
-      # documentation or repository bookkeeping does not publish a stable
-      # release, so no installers are built for it. An unresolvable merge parent
-      # keeps the build running.
+      # A merge that only touches documentation or repository bookkeeping does
+      # not publish a stable release, so no installers are built for it. Compare
+      # against the previous tip of main, taken from the push event: that is the
+      # whole change this promotion adds, whether it landed as a merge commit, a
+      # squash, or a rebase. Falling back to the merge parent, and then to
+      # "assume program changes", keeps this failing closed.
       - name: Detect program changes
         id: program_changes
         env:
           HEAD_SHA: ${{ github.sha }}
+          PUSH_BASE: ${{ github.event.before }}
         run: |
-          if ! git rev-parse --verify --quiet "${HEAD_SHA}^1" >/dev/null; then
-            echo "::warning::Could not resolve the merge parent of ${HEAD_SHA}; assuming program changes."
-            echo "program_changed=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          BASE_SHA="${PUSH_BASE}"
+          if [ -z "${BASE_SHA}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ] || ! git rev-parse --verify --quiet "${BASE_SHA}^{commit}" >/dev/null; then
+            if BASE_SHA="$(git rev-parse --verify --quiet "${HEAD_SHA}^1")"; then
+              echo "::warning::Could not resolve the push base of ${HEAD_SHA}; comparing with its merge parent."
+            else
+              echo "::warning::Could not resolve the push base or the merge parent of ${HEAD_SHA}; assuming program changes."
+              echo "program_changed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
-          git diff --name-only "${HEAD_SHA}^1" "${HEAD_SHA}" > "$RUNNER_TEMP/changed-paths.txt"
+          git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" > "$RUNNER_TEMP/changed-paths.txt"
           node .github/scripts/detect-program-changes.cjs "$RUNNER_TEMP/changed-paths.txt"
 
       - name: Calculate release version
