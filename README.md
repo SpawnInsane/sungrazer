@@ -16,8 +16,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/SpawnInsane/sungrazer-ssh/actions/workflows/bumpversion.yml"><img src="https://img.shields.io/github/actions/workflow/status/SpawnInsane/sungrazer-ssh/bumpversion.yml?branch=main&amp;label=stable%20build" alt="Stable build status"></a>
-  <a href="https://github.com/SpawnInsane/sungrazer-ssh/actions/workflows/pre-release.yml"><img src="https://img.shields.io/github/actions/workflow/status/SpawnInsane/sungrazer-ssh/pre-release.yml?branch=pre-release&amp;label=pre-release%20build" alt="Pre-release build status"></a>
+  <a href="https://github.com/SpawnInsane/sungrazer-ssh/releases/latest"><img src="https://img.shields.io/github/v/release/SpawnInsane/sungrazer-ssh?display_name=tag&amp;sort=semver&amp;label=stable&amp;color=1f6feb" alt="Latest stable release version"></a>
+  <a href="https://github.com/SpawnInsane/sungrazer-ssh/releases"><img src="https://img.shields.io/github/v/release/SpawnInsane/sungrazer-ssh?include_prereleases&amp;display_name=tag&amp;sort=semver&amp;label=pre-release&amp;color=orange" alt="Latest pre-release version"></a>
   <a href="https://github.com/SpawnInsane/sungrazer-ssh/releases/latest"><img src="https://img.shields.io/badge/Windows-x64-0078D4?logo=windows&amp;logoColor=white" alt="Windows x64 installer"></a>
   <a href="https://github.com/SpawnInsane/sungrazer-ssh/releases/latest"><img src="https://img.shields.io/badge/macOS-universal-555555?logo=apple&amp;logoColor=white" alt="macOS universal installer"></a>
   <a href="https://github.com/SpawnInsane/sungrazer-ssh/releases/latest"><img src="https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&amp;logoColor=black" alt="Linux x64 installer"></a>
