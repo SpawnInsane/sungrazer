@@ -34,10 +34,27 @@ export function describeUpdate(info: UpdateInfo | null, current: string): string
   return `Update available: ${info.tag} (installed ${current})${info.prerelease ? " — pre-release" : ""}.`;
 }
 
+/**
+ * Remove HTML comments until the text stops changing.
+ *
+ * A single `.replace()` is not enough. Deleting one comment can concatenate the
+ * surrounding text into a new `<!--…-->`, so the span reappears in the output.
+ * Repeating until the string is stable closes that gap
+ * (CodeQL js/incomplete-multi-character-sanitization).
+ */
+export function stripHtmlComments(input: string): string {
+  let text = input;
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(/<!--[\s\S]*?-->/g, "");
+  } while (text !== previous);
+  return text;
+}
+
 /** Release notes arrive as Markdown; show a plain-text preview and cap the length. */
 export function notesPreview(notes: string, limit = 1200): string {
-  const text = notes
-    .replace(/<!--[\s\S]*?-->/g, "")
+  const text = stripHtmlComments(notes)
     .replace(/\r\n?/g, "\n")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")

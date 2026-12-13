@@ -2,7 +2,6 @@ import { isDesktop, listKnownHosts, removeKnownHost, type KnownHost } from "./de
 
 export function bindKnownHosts() {
   const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const dialog = get<HTMLDialogElement>("known-hosts-dialog");
   const list = get("known-hosts-list");
   const search = get<HTMLInputElement>("known-hosts-search");
   const status = get("known-hosts-status");
@@ -70,14 +69,19 @@ export function bindKnownHosts() {
     }
   }
 
-  get("known-hosts").addEventListener("click", () => {
-    search.value = "";
-    dialog.showModal();
-    void load();
-  });
   search.addEventListener("input", render);
   reload.addEventListener("click", () => void load());
-  if (!isDesktop()) {
-    get("known-hosts").setAttribute("title", "Open the desktop app to manage known hosts");
-  }
+
+  return {
+    /** Render the list into its settings pane and reload known_hosts. */
+    open() {
+      search.value = "";
+      render();
+      if (!isDesktop()) {
+        status.textContent = "Open the desktop app to manage known hosts.";
+        return;
+      }
+      void load();
+    },
+  };
 }

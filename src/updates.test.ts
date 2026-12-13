@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeUpdate, downloadProgress, notesPreview, parseUpdatePreferences, publishedLabel, releasePageUrl, type UpdateInfo } from "./updates";
+import { describeUpdate, downloadProgress, notesPreview, parseUpdatePreferences, publishedLabel, releasePageUrl, stripHtmlComments, type UpdateInfo } from "./updates";
 
 const release = (overrides: Partial<UpdateInfo> = {}): UpdateInfo => ({
   tag: "v0.2.0",
@@ -33,6 +33,15 @@ describe("update presentation", () => {
   it("keeps release notes readable and bounded", () => {
     expect(notesPreview("<!-- hidden -->\n- one\n\n\n\n- two  \n")).toBe("- one\n\n- two");
     expect(notesPreview("x".repeat(20), 10)).toBe("xxxxxxxxxx…");
+  });
+
+  it("removes comments that only become matchable after an earlier removal", () => {
+    // One pass leaves a complete `<!-- -->` behind: deleting the inner comment
+    // joins the surrounding text into a new one. CodeQL
+    // js/incomplete-multi-character-sanitization.
+    expect(stripHtmlComments("<!-<!--x-->- -->")).toBe("");
+    expect(stripHtmlComments("a <!-- b --> c")).toBe("a  c");
+    expect(notesPreview("<!-<!--x-->- -->\n- note")).toBe("- note");
   });
 
   it("reports download progress with and without a total size", () => {
