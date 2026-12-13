@@ -6,3 +6,4 @@
 - Switchyard SSH is now **Sungrazer SSH**. The installer, window title, repository, and device library folder all carry the new name.
 - The command line is now `sungrazer-ssh`: use `sungrazer-ssh --list-sessions`, `sungrazer-ssh --export`, and `sungrazer-ssh --import`, and set `SUNGRAZER_SSH_CONFIG_DIR` to point the headless commands at another device library.
 - The repository, the installer, and the app window now use the Sungrazer SSH name, so a new install sits beside the old one instead of updating it.
+- The README screenshots are re-shot for Sungrazer SSH: the sidebar header, the Settings window, the session editor with its SSH options, and the status bar security badge all show the current name and layout, captured from a demo device library.
