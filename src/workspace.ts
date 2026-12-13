@@ -28,15 +28,15 @@ export interface Snapshot {
 }
 
 export const keys = {
-  settings: "switchyard-terminal-v1",
-  snapshots: "switchyard-snapshots-v1",
-  notes: "switchyard-notes-v1",
-  reopen: "switchyard-reopen-devices-v1",
-  defaults: "switchyard-connection-defaults-v1",
-  deviceLibrary: "switchyard-device-library-v1",
-  sidebar: "switchyard-sidebar-v1",
-  keywords: "switchyard-keywords-v1",
-  updates: "switchyard-updates-v1",
+  settings: "sungrazer-ssh-terminal-v1",
+  snapshots: "sungrazer-ssh-snapshots-v1",
+  notes: "sungrazer-ssh-notes-v1",
+  reopen: "sungrazer-ssh-reopen-devices-v1",
+  defaults: "sungrazer-ssh-connection-defaults-v1",
+  deviceLibrary: "sungrazer-ssh-device-library-v1",
+  sidebar: "sungrazer-ssh-sidebar-v1",
+  keywords: "sungrazer-ssh-keywords-v1",
+  updates: "sungrazer-ssh-updates-v1",
 };
 
 export function readStored<T>(key: string, initial: T): T {
@@ -231,7 +231,7 @@ export function parseDevices(text: string, filename: string): DeviceImport {
     const backup: unknown = JSON.parse(content);
     if (typeof backup !== "object" || backup === null || !("devices" in backup)
       || !Array.isArray(backup.devices) || !("version" in backup) || backup.version !== 1) {
-      throw new Error("Choose a Switchyard device backup with version 1.");
+      throw new Error("Choose a Sungrazer SSH device backup with version 1.");
     }
     return plain(backup.devices.map(readBackupDevice));
   }

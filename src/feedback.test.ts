@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildIssueUrl, detectPlatform } from "./feedback";
 
-const prefix = "https://github.com/SpawnInsane/switchyard-ssh/issues/new?";
+const prefix = "https://github.com/SpawnInsane/sungrazer-ssh/issues/new?";
 
 describe("issue form links", () => {
   it("opens the bug report template with the version and platform pre-filled", () => {

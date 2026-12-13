@@ -2,7 +2,7 @@ import type { ProfileFields, SshOptions } from "./desktop";
 
 /**
  * Reads a settings export (an XML document rooted at the format's own tag)
- * into Switchyard device profiles.
+ * into Sungrazer SSH device profiles.
  *
  * Connection identity (session name, folder, transport, host, user, port,
  * description, identity file, and session jump hosts) becomes devices. Saved

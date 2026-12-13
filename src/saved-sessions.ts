@@ -239,7 +239,7 @@ export function bindSavedSessions(actions: SavedSessionActions) {
       }
       dragged = visibleEntries().filter((item) => selection.has(item.key));
       event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("application/x-switchyard-session", "move");
+      event.dataTransfer.setData("application/x-sungrazer-ssh-session", "move");
       showError(moveError);
     });
     button.addEventListener("dragend", clearDrag);
