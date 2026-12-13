@@ -29,9 +29,18 @@ const NON_PROGRAM_FILES = new Set([
 // Licence and contributor paperwork, with or without an extension.
 const NON_PROGRAM_NAME = /^(?:LICEN[CS]E|COPYING|NOTICE|AUTHORS|CONTRIBUTORS|FUNDING)(?:\.[^/]*)?$/i;
 
-// Requesting a major version is bookkeeping, but the file exists only to change
-// what the next release is called, so it must still cut a release.
-const ALWAYS_PROGRAM = new Set([".github/release-major-version"]);
+// Trees that the installer build packages or that produce the shipped bundle.
+// Prose inside them can reach the app (a bundled resource, a document the Rust
+// code includes), so the documentation rule never applies there.
+const SHIPPED_PREFIXES = ["src/", "src-tauri/"];
+
+// Requests a major version, and the workflow that actually builds and signs the
+// installers: both change what ships, so neither may be skipped as
+// bookkeeping.
+const ALWAYS_PROGRAM = new Set([
+  ".github/release-major-version",
+  ".github/workflows/build-installers.yml",
+]);
 
 function normalize(candidate) {
   return String(candidate).replace(/\\/g, "/").replace(/^\.\//, "").trim();
@@ -48,9 +57,11 @@ function isProgramPath(candidate) {
   if (NON_PROGRAM_PREFIXES.some((prefix) => path.startsWith(prefix))) {
     return false;
   }
-  // Prose documents are documentation wherever they live, including the
-  // release notes at the repository root.
-  if (/\.(?:md|markdown|rst|adoc)$/i.test(path)) {
+  // Prose documents are documentation, including the release notes at the
+  // repository root, but only outside the trees the installer packages: a
+  // markdown file under src/ or src-tauri/ can be bundled or included by the
+  // Rust code, so it must still cut a release.
+  if (!SHIPPED_PREFIXES.some((prefix) => path.startsWith(prefix)) && /\.(?:md|markdown|rst|adoc)$/i.test(path)) {
     return false;
   }
   if (!path.includes("/")) {

@@ -54,6 +54,11 @@ for (const path of [
   "tsconfig.json",
   "vitest.config.ts",
   ".github/release-major-version",
+  // The workflow that builds and signs the installers shapes what ships.
+  ".github/workflows/build-installers.yml",
+  // Prose inside the packaged trees can be bundled or included by the app.
+  "src/notes.md",
+  "src-tauri/resources/help.md",
   "unknown-file.bin",
 ]) {
   assert.equal(isProgramPath(path), true, `${path} should build installers`);
@@ -67,6 +72,12 @@ assert.deepEqual(docsOnly.ignoredFiles, ["README.md", "docs/setup.md", "body.md"
 const mixed = classifyChangedPaths(["README.md", "src/main.ts"]);
 assert.equal(mixed.programChanged, true);
 assert.deepEqual(mixed.programFiles, ["src/main.ts"]);
+
+// A documentation-only merge that also edits the installer workflow still
+// builds: the change alters the artifact even though no source file moved.
+const installers = classifyChangedPaths(["README.md", ".github/workflows/build-installers.yml"]);
+assert.equal(installers.programChanged, true);
+assert.deepEqual(installers.programFiles, [".github/workflows/build-installers.yml"]);
 
 // Windows-style separators and a leading ./ must classify the same way.
 assert.equal(isProgramPath(".\\src\\updates.test.ts"), true);
