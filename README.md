@@ -26,6 +26,7 @@ backend is Rust with Tauri 2 and the terminal front end is xterm.js.
 ## Contents
 
 - [Quick start](#quick-start)
+- [Prominent features](#prominent-features)
 - [Device library](#device-library)
 - [Import and export devices](#import-and-export-devices)
 - [Connection defaults](#connection-defaults)
@@ -70,6 +71,38 @@ npm run tauri build
 That packages the app for the current platform. See the
 [Tauri packaging and signing guide](https://v2.tauri.app/distribute/) for
 platform requirements.
+
+## Prominent features
+
+- **Post-quantum key exchange.** Prefer or require ML-KEM hybrids such as
+  `mlkem768x25519-sha256` per device, with **Post-quantum only** to refuse
+  anything weaker. See [Post-quantum key exchange](#post-quantum-key-exchange).
+- **A live security badge for every session.** The status bar names the cipher,
+  MAC or key-exchange hash, key exchange, and host key algorithm in use, turns
+  amber on CBC, 3DES, RC4, MD5, or SHA-1, and labels Telnet, raw TCP, and serial
+  as **Unencrypted**. See [Terminal security badge](#terminal-security-badge).
+- **Passwords in the operating system vault.** Saved logins live in Keychain,
+  Credential Manager, or Secret Service, and every export and backup omits them.
+  See [Credentials](#credentials).
+- **Migration from another SSH client.** One import carries over folders,
+  transports, jump hosts, identity paths, and the saved logins themselves — each
+  password decrypted once and written straight to the vault.
+- **A device library built for real networks.** Nested folders, drag-and-drop
+  ordering that persists, search across every field, bulk edits, and imports of
+  CSV, JSON, or a settings export up to 32 MB in one step.
+- **Many sessions at once.** Tabs, columns, or rows, workspace snapshots that
+  restore a whole layout, and a command window or button bar that broadcasts to
+  the active, visible, or every open session.
+- **Logon automation and logging.** Expect/send steps with per-step timeouts,
+  initial commands, timestamped logs with midnight rollover, and transcripts
+  printed to a private file that is cleaned up afterwards.
+- **More than SSH.** SFTP, Telnet with window-size negotiation, raw TCP, and
+  serial consoles in the same window, across ten terminal emulations.
+- **Signed in-place updates.** The installer is verified against the update key
+  built into the app before it runs. See [Updates](#updates).
+- **And many more:** command library, button bar, keyword highlighting,
+  known-hosts editor, scratchpad, port forwards, jump hosts, and SOCKS proxies —
+  each has its own section below.
 
 ## Device library
 
