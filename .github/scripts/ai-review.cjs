@@ -41,10 +41,21 @@ function isTrustedPeer(entry, login) {
   return TRUSTED_ASSOCIATIONS.has(String(entry.author_association || "").toUpperCase());
 }
 
+function stripHtmlComments(input) {
+  let text = String(input || "");
+  let previous;
+  // Deleting one comment can concatenate the rest into a new `<!--…-->`, so a
+  // single pass is not enough (CodeQL js/incomplete-multi-character-sanitization).
+  do {
+    previous = text;
+    text = text.replace(/<!--[\s\S]*?-->/g, "");
+  } while (text !== previous);
+  return text;
+}
+
 function cleanComment(body) {
-  return String(body || "")
-    .replace(MARKER, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
+  return stripHtmlComments(body)
+    .replaceAll(MARKER, "")
     // Flatten ATX headings so a body cannot impersonate an author header.
     .replace(/^#{1,6}\s+/gm, "")
     .trim();
@@ -368,4 +379,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { alreadyReviewed, cachedReviewExitCode, findReview, buildDiscussion, buildPrompt, buildReviewBody, isTrustedPeer, normalizeVerdict, parseReview };
+module.exports = { alreadyReviewed, cachedReviewExitCode, findReview, buildDiscussion, buildPrompt, buildReviewBody, cleanComment, isTrustedPeer, normalizeVerdict, parseReview, stripHtmlComments };
