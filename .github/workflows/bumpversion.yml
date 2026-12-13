@@ -7,10 +7,18 @@ on:
 permissions:
   contents: read
 
+# Two merges into main in quick succession must not compute and
+# create the same release concurrently; queue them instead of
+# cancelling, because a cancelled run can interrupt a publish.
+concurrency:
+  group: bump-version
+  cancel-in-progress: false
+
 jobs:
   calculate_version:
     if: github.event.created == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       new_tag: ${{ steps.calculated_version.outputs.new_tag }}
       new_version: ${{ steps.calculated_version.outputs.new_version }}
@@ -85,6 +93,7 @@ jobs:
       - build_installers
     if: needs.calculate_version.outputs.program_changed == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
@@ -143,6 +152,7 @@ jobs:
   reset_release_notes:
     needs: release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
