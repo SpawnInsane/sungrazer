@@ -52,17 +52,46 @@ export function cipherName(value: string): string {
     .join("-");
 }
 
-function authentication(cipher: SessionCipher): string {
+/** The MAC digest, or an empty string when the cipher authenticates itself. */
+function macDigest(cipher: SessionCipher): string {
   const client = cipher.clientMac.trim();
   const server = cipher.serverMac.trim();
   const mac = client === server ? client : `${client} / ${server}`;
-  if (mac && mac !== "<implicit>") {
-    // hmac-sha2-256-etm becomes SHA2-256-ETM; the HMAC wrapper adds nothing.
-    return cipherName(mac).replace(/^HMAC-/, "");
-  }
+  if (!mac || mac === "<implicit>") return "";
+  // hmac-sha2-256-etm becomes SHA2-256-ETM; the HMAC wrapper adds nothing.
+  return cipherName(mac).replace(/^HMAC-/, "");
+}
+
+/** SHA named inside a key-exchange algorithm, such as curve25519-sha256. */
+function hashFromKeyExchange(kex: string): string {
+  const wire = kex.toLowerCase();
+  // ECDH names carry the curve, not the hash: RFC 5656 pairs them.
+  if (wire.includes("nistp521")) return "SHA2-512";
+  if (wire.includes("nistp384")) return "SHA2-384";
+  if (wire.includes("nistp256")) return "SHA2-256";
+  if (wire.includes("sha512")) return "SHA2-512";
+  if (wire.includes("sha384")) return "SHA2-384";
+  if (wire.includes("sha256")) return "SHA2-256";
+  if (wire.includes("sha1")) return "SHA1";
+  return "";
+}
+
+/**
+ * The SHA protecting the session: the per-packet MAC digest when the connection
+ * negotiates one, otherwise the hash of the key exchange, because an AEAD
+ * cipher authenticates its packets itself and has no separate MAC.
+ */
+function hashAlgorithm(cipher: SessionCipher): string {
+  return macDigest(cipher) || hashFromKeyExchange(cipher.kex) || "AEAD";
+}
+
+/** What actually authenticates the packets, for the tooltip. */
+function authentication(cipher: SessionCipher): string {
+  const mac = macDigest(cipher);
+  if (mac) return mac;
   const wire = cipher.clientToServer.toLowerCase();
-  if (wire.includes("poly1305")) return "Poly1305";
-  if (wire.includes("gcm")) return "GHASH";
+  if (wire.includes("poly1305")) return "Poly1305 inside the cipher";
+  if (wire.includes("gcm")) return "GHASH inside the cipher";
   return "AEAD";
 }
 
@@ -89,7 +118,7 @@ export function describeCipher(kind: SessionKind, cipher: SessionCipher | null):
   if (kind === "ssh" || kind === "sftp") {
     if (!cipher) return null;
     return {
-      label: authentication(cipher),
+      label: hashAlgorithm(cipher),
       detail: sshDetail(cipher),
       state: cipher.weak ? "weak" : "secure",
     };
