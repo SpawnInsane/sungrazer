@@ -40,34 +40,58 @@ describe("status bar encryption summary", () => {
     expect(describeCipher("ssh", null)).toBeNull();
   });
 
-  it("shows the negotiated SSH cipher with the full handshake in the tooltip", () => {
+  it("names the authentication algorithm and keeps the cipher on hover", () => {
     const summary = describeCipher("ssh", negotiated());
     expect(summary).not.toBeNull();
-    expect(summary!.label).toBe("ChaCha20-Poly1305");
+    expect(summary!.label).toBe("Poly1305");
     expect(summary!.state).toBe("secure");
-    expect(summary!.detail).toContain("Client → server: ChaCha20-Poly1305");
-    expect(summary!.detail).toContain("Server → client: ChaCha20-Poly1305");
-    expect(summary!.detail).toContain("MAC: AEAD");
+    expect(summary!.detail).toContain("Encryption: ChaCha20-Poly1305");
+    expect(summary!.detail).toContain("Authentication: Poly1305");
     expect(summary!.detail).toContain("Key exchange: MLKEM768X25519-SHA256");
     expect(summary!.detail).toContain("Host key: SSH-ED25519");
   });
 
-  it("spells out both directions when they differ", () => {
+  it("names a MAC digest and spells out both cipher directions on hover", () => {
     const summary = describeCipher(
       "sftp",
-      negotiated({ clientToServer: "aes256-ctr", serverToClient: "aes128-ctr", clientMac: "hmac-sha2-256" }),
+      negotiated({
+        clientToServer: "aes256-ctr",
+        serverToClient: "aes128-ctr",
+        clientMac: "hmac-sha2-256",
+        serverMac: "hmac-sha2-256",
+      }),
     );
-    expect(summary!.label).toBe("AES-256-CTR / AES-128-CTR");
+    expect(summary!.label).toBe("SHA2-256");
     expect(summary!.state).toBe("secure");
+    expect(summary!.detail).toContain(
+      "Encryption: AES-256-CTR client to server, AES-128-CTR server to client",
+    );
+    expect(summary!.detail).toContain("Authentication: SHA2-256");
   });
 
-  it("marks a legacy cipher as weak instead of secure", () => {
+  it("uses the authenticator built into an AEAD cipher", () => {
     const summary = describeCipher(
       "ssh",
-      negotiated({ clientToServer: "aes256-cbc", serverToClient: "aes256-cbc", weak: true }),
+      negotiated({ clientToServer: "aes256-gcm", serverToClient: "aes256-gcm" }),
+    );
+    expect(summary!.label).toBe("GHASH");
+    expect(summary!.detail).toContain("Encryption: AES-256-GCM");
+  });
+
+  it("marks a legacy session as weak instead of secure", () => {
+    const summary = describeCipher(
+      "ssh",
+      negotiated({
+        clientToServer: "aes256-cbc",
+        serverToClient: "aes256-cbc",
+        clientMac: "hmac-sha1",
+        serverMac: "hmac-sha1",
+        weak: true,
+      }),
     );
     expect(summary!.state).toBe("weak");
-    expect(summary!.label).toBe("AES-256-CBC");
+    expect(summary!.label).toBe("SHA1");
+    expect(summary!.detail).toContain("Encryption: AES-256-CBC");
   });
 
   it("says plainly that the plain-text transports are not encrypted", () => {

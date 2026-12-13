@@ -31,12 +31,13 @@ const TOKEN_LABELS: Record<string, string> = {
   implicit: "AEAD",
 };
 
+const EXTENSION_SUFFIX = "@openssh.com";
+
 /**
  * OpenSSH reports algorithm names in their wire form, such as
  * `[EMAIL]` or `aes256-ctr`. Drop the extension suffix and
  * case the parts the way vendor documentation writes them.
  */
-const EXTENSION_SUFFIX = "@openssh.com";
 
 export function cipherName(value: string): string {
   const trimmed = value.trim();
@@ -51,17 +52,29 @@ export function cipherName(value: string): string {
     .join("-");
 }
 
-function macName(value: string): string {
-  return cipherName(value);
+function authentication(cipher: SessionCipher): string {
+  const client = cipher.clientMac.trim();
+  const server = cipher.serverMac.trim();
+  const mac = client === server ? client : `${client} / ${server}`;
+  if (mac && mac !== "<implicit>") {
+    // hmac-sha2-256-etm becomes SHA2-256-ETM; the HMAC wrapper adds nothing.
+    return cipherName(mac).replace(/^HMAC-/, "");
+  }
+  const wire = cipher.clientToServer.toLowerCase();
+  if (wire.includes("poly1305")) return "Poly1305";
+  if (wire.includes("gcm")) return "GHASH";
+  return "AEAD";
 }
 
 function sshDetail(cipher: SessionCipher): string {
+  const forward = cipherName(cipher.clientToServer);
+  const reverse = cipherName(cipher.serverToClient);
   const lines = [
-    `Client → server: ${cipherName(cipher.clientToServer)}`,
+    forward === reverse
+      ? `Encryption: ${forward}`
+      : `Encryption: ${forward} client to server, ${reverse} server to client`,
+    `Authentication: ${authentication(cipher)}`,
   ];
-  if (cipher.clientMac) lines.push(`  MAC: ${macName(cipher.clientMac)}`);
-  lines.push(`Server → client: ${cipherName(cipher.serverToClient)}`);
-  if (cipher.serverMac) lines.push(`  MAC: ${macName(cipher.serverMac)}`);
   if (cipher.kex) lines.push(`Key exchange: ${cipherName(cipher.kex)}`);
   if (cipher.hostKey) lines.push(`Host key: ${cipherName(cipher.hostKey)}`);
   return lines.join("\n");
@@ -75,10 +88,8 @@ function sshDetail(cipher: SessionCipher): string {
 export function describeCipher(kind: SessionKind, cipher: SessionCipher | null): CipherDisplay | null {
   if (kind === "ssh" || kind === "sftp") {
     if (!cipher) return null;
-    const forward = cipherName(cipher.clientToServer);
-    const reverse = cipherName(cipher.serverToClient);
     return {
-      label: forward === reverse ? forward : `${forward} / ${reverse}`,
+      label: authentication(cipher),
       detail: sshDetail(cipher),
       state: cipher.weak ? "weak" : "secure",
     };
