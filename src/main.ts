@@ -38,6 +38,9 @@ for (const item of document.querySelectorAll<HTMLElement>("[data-icon]")) {
 }
 
 const dialog = element<HTMLDialogElement>("connection-dialog");
+const formSlot = element("connection-form-slot");
+const dialogSlot = element("connection-dialog-slot");
+const defaultsStatus = element("connection-defaults-status");
 const removeDialog = element<HTMLDialogElement>("remove-dialog");
 const form = element<HTMLFormElement>("connection-form");
 const formError = element("form-error");
@@ -221,7 +224,13 @@ function renderDevice(profile: Profile) {
   return row;
 }
 
-function showDialog(
+/** Move the shared connection form between the settings pane and its dialog. */
+function hostForm(host: "pane" | "dialog"): void {
+  form.dataset.host = host;
+  (host === "pane" ? formSlot : dialogSlot).append(form);
+}
+
+function fillConnectionForm(
   mode: typeof dialogMode,
   profile: Profile | null = null,
   group = "",
@@ -303,10 +312,29 @@ function showDialog(
   updateForwardFields();
   updateProtocolHint();
   renderKeyExchangeHint();
-  dialog.showModal();
-  if (defaults) (form.elements.namedItem("username") as HTMLInputElement).focus();
-  else element<HTMLInputElement>(quick ? "host" : "name").focus();
 }
+
+function showDialog(
+  mode: typeof dialogMode,
+  profile: Profile | null = null,
+  group = "",
+  draft?: { endpoint: Endpoint; name: string },
+): void {
+  hostForm("dialog");
+  fillConnectionForm(mode, profile, group, draft);
+  dialog.showModal();
+  if (mode === "defaults") (form.elements.namedItem("username") as HTMLInputElement).focus();
+  else element<HTMLInputElement>(mode === "quick" ? "host" : "name").focus();
+}
+
+/** Show the defaults editor in place, with the same fields the dialog uses. */
+function prepareDefaultsPane(): void {
+  fillConnectionForm("defaults");
+  hostForm("pane");
+}
+
+// A device, Express connect, or defaults dialog closing returns the form to the pane.
+dialog.addEventListener("close", () => prepareDefaultsPane());
 
 function updateProfileFields() {
   const show = dialogMode === "device" || (dialogMode === "quick" && quickSave.checked);
@@ -441,7 +469,8 @@ form.addEventListener("submit", async (event) => {
       const next = { username, port, options, terminal };
       localStorage.setItem(keys.defaults, JSON.stringify(next));
       connectionDefaults = next;
-      dialog.close();
+      if (form.dataset.host === "pane") defaultsStatus.textContent = "Connection defaults saved.";
+      else dialog.close();
       message("Connection defaults saved.");
       return;
     }
@@ -1968,6 +1997,7 @@ const settingsHandle = bindSettingsWindow({
   onShow: (sectionId) => {
     refreshTerminalSettings();
     if (sectionId === "updates") void checkForUpdates(false);
+    else if (sectionId === "connection") prepareDefaultsPane();
     else if (sectionId === "commands") commandLibrary.open();
     else if (sectionId === "keywords") keywordEditor.open();
     else if (sectionId === "vault") credentialVault.open();
@@ -2095,13 +2125,14 @@ manualConnect.addEventListener("click", () => {
   if (active?.state !== "ended" || !active.usingVault) return;
   reconnectSession(active, false);
 });
-element("connection-defaults").addEventListener("click", () => showDialog("defaults"));
+hostForm("pane");
 element("reset-connection-defaults").addEventListener("click", () => {
   if (submit.disabled) return;
   try {
     localStorage.removeItem(keys.defaults);
     connectionDefaults = {};
-    dialog.close();
+    prepareDefaultsPane();
+    defaultsStatus.textContent = "Connection defaults restored.";
     message("Connection defaults restored.");
   } catch (error) {
     formError.textContent = errorMessage(error);

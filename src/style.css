@@ -441,6 +441,8 @@ input::placeholder { color: #849ab2; opacity: 1; }
 .settings-pane-header { flex: none; }
 .settings-pane-header h3 { font-size: 16px; }
 .settings-pane-hint { margin-top: 4px; max-width: 62ch; color: var(--muted); font-size: 12.5px; }
+.settings-status { margin-top: 6px; color: var(--accent); font-size: 12px; }
+.settings-status:empty { display: none; }
 .settings-pane-body {
   flex: 1;
   min-height: 0;
@@ -459,6 +461,17 @@ input::placeholder { color: #849ab2; opacity: 1; }
 .settings-pane-fill #vault-entries,
 .settings-pane-fill #known-hosts-list { max-height: none; }
 .settings-form { padding: 0; }
+/* The connection form lives in the pane until a device dialog borrows it. */
+#connection-form[data-host="pane"] .dialog-header { display: none; }
+#connection-form[data-host="pane"] #dialog-cancel { display: none; }
+#connection-form[data-host="pane"] .dialog-fields { padding: 0; }
+#connection-form[data-host="pane"] .dialog-footer {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  background: #131d2a;
+}
 /* The keyword pane scrolls as a whole, so its list must not collapse or scroll. */
 .settings-pane-body > #keyword-sets { max-height: none; overflow: visible; }
 .settings-field { display: grid; gap: 5px; font-size: 13px; font-weight: 650; }

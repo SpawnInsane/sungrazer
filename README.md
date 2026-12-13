@@ -214,7 +214,7 @@ the selected profiles and omits usernames, key paths, and jump hosts by default.
 
 ## Connection defaults
 
-<p align="center"><img src="docs/media/connection-defaults.png" alt="The connection defaults dialog with prefilled SSH options and terminal preferences" width="720"></p>
+<p align="center"><img src="docs/media/connection-defaults.png" alt="The Connection defaults settings pane, with terminal preferences for colour scheme, font size, scrollback, columns, rows and terminal emulation, and Reset and Save defaults actions" width="667"></p>
 
 **Settings → Connection defaults** prefills SSH options and terminal
 preferences in Express connect and new profiles. Leave **Username** and

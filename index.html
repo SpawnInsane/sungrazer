@@ -136,134 +136,7 @@
     </div>
 
     <dialog id="connection-dialog" aria-labelledby="dialog-title">
-      <form id="connection-form">
-        <header class="dialog-header">
-          <h2 id="dialog-title"></h2>
-          <button type="button" class="icon-button" id="dialog-close" aria-label="Close dialog" data-icon="close"></button>
-        </header>
-        <div class="dialog-fields">
-          <label id="field-quick-save" hidden><input type="checkbox" id="quick-save"> Save to device library</label>
-          <label id="field-name">Device name<input id="name" name="name" maxlength="80" placeholder="Core switch"></label>
-          <label id="field-host">Host or SSH alias<input id="host" name="host" maxlength="253" placeholder="router.example.net" autocomplete="off" spellcheck="false" required></label>
-          <div class="field-row">
-            <label>Username <span class="optional">Optional</span><input name="username" maxlength="128" placeholder="SSH default" autocomplete="off" spellcheck="false"></label>
-            <label>Port <span class="optional">Optional</span><input type="number" name="port" min="1" max="65535" placeholder="SSH default"></label>
-          </div>
-          <label id="field-group">Folder <span class="optional">Optional</span><input name="group" maxlength="60" placeholder="Lab / Switches"></label>
-          <label id="field-description" hidden>Description<input name="description" maxlength="250" placeholder="Role or location"></label>
-          <label id="field-credential" hidden>Saved login
-            <select name="credentialId" id="device-credential"><option value="">Use OpenSSH authentication</option></select>
-          </label>
-          <label id="field-protocol">Protocol
-            <select id="protocol"><option value="ssh">SSH terminal</option><option value="sftp">SFTP</option><option value="telnet">Telnet</option><option value="raw">Raw TCP</option></select>
-          </label>
-          <label id="field-device-protocol">Protocol
-            <select name="protocol" id="device-protocol">
-              <option value="ssh">SSH</option>
-              <option value="sftp">SFTP</option>
-              <option value="telnet">Telnet</option>
-              <option value="raw">Raw TCP</option>
-            </select>
-          </label>
-          <details id="connection-options" class="connection-options">
-            <summary>SSH options</summary>
-            <div class="option-fields">
-              <label>Identity file<input name="identityFile" maxlength="4096" placeholder="OpenSSH private key path"></label>
-              <label>Certificate file<input name="certificateFile" maxlength="4096" placeholder="OpenSSH certificate path"></label>
-              <label>Jump host<input name="jumpHost" maxlength="253" placeholder="Hostname or OpenSSH alias"></label>
-              <label>Key exchange
-                <select name="keyExchange" id="key-exchange">
-                  <option value="default">OpenSSH default</option>
-                  <option value="post-quantum">Post-quantum preferred</option>
-                  <option value="post-quantum-only">Post-quantum only</option>
-                </select>
-              </label>
-              <p class="hint" id="key-exchange-hint">Checking the OpenSSH client for post-quantum key exchange…</p>
-              <div class="field-row">
-                <label>Keepalive (seconds)<input name="keepAlive" type="number" min="1" max="3600"></label>
-                <label>Local SOCKS port<input name="socksPort" type="number" min="1" max="65535"></label>
-              </div>
-              <div class="check-options">
-                <label><input name="compression" type="checkbox"> Compression</label>
-                <label><input name="forwardAgent" type="checkbox"> Agent forwarding</label>
-                <label><input name="forwardX11" type="checkbox"> X11 forwarding</label>
-              </div>
-              <label>TCP forwarding
-                <select name="forwardDirection" id="forward-direction">
-                  <option value="">Use OpenSSH config</option>
-                  <option value="local">Local to remote</option>
-                  <option value="remote">Remote to local</option>
-                </select>
-              </label>
-              <div id="forward-fields" class="option-fields" hidden>
-                <label>Destination host<input name="forwardHost" maxlength="253" placeholder="127.0.0.1"></label>
-                <div class="field-row">
-                  <label>Listen port<input name="listenPort" type="number" min="1" max="65535"></label>
-                  <label>Destination port<input name="targetPort" type="number" min="1" max="65535"></label>
-                </div>
-                <p>The requested listener binds to loopback.</p>
-              </div>
-            </div>
-          </details>
-          <details id="device-terminal-options" class="connection-options">
-            <summary>Terminal preferences</summary>
-            <div class="option-fields">
-              <div class="field-row">
-                <label>Color scheme<select name="terminalTheme"><option value="">App default</option><option value="dark">Switchyard dark</option><option value="light">Light</option><option value="solarized">Solarized dark</option><option value="system">Follow system</option></select></label>
-                <label>Cursor<select name="terminalCursor"><option value="">Default</option><option value="block">Block</option><option value="bar">Bar</option><option value="underline">Underline</option></select></label>
-              </div>
-              <div class="field-row">
-                <label>Font size<input name="terminalFontSize" type="number" min="10" max="32" placeholder="App default"></label>
-                <label>Scrollback lines<input name="terminalScrollback" type="number" min="100" max="128000" placeholder="App default"></label>
-              </div>
-              <div class="field-row">
-                <label>Columns<input name="terminalColumns" type="number" min="2" max="1000" placeholder="Fit window"></label>
-                <label>Rows<input name="terminalRows" type="number" min="1" max="500" placeholder="Fit window"></label>
-              </div>
-              <label>Terminal emulation<select name="terminalTerm"><option value="">Default (xterm-256color)</option><option value="xterm-256color">xterm (256 colors)</option><option value="xterm">xterm</option><option value="vt100">VT100</option><option value="vt102">VT102</option><option value="vt220">VT220</option><option value="vt320">VT320</option><option value="ansi">ANSI</option><option value="scoansi">SCO ANSI</option><option value="linux">Linux console</option><option value="dumb">Dumb terminal</option></select></label>
-              <p>The SSH terminal type sets TERM on the device. Telnet negotiates the same value.</p>
-            </div>
-          </details>
-          <details id="device-logon-options" class="connection-options">
-            <summary>Logon actions</summary>
-            <div class="option-fields">
-              <label class="checkbox-line"><input name="logonEnabled" type="checkbox" checked> Run these actions automatically when connecting</label>
-              <label>Initial command<input name="initialCommand" maxlength="4000" placeholder="show version" spellcheck="false"></label>
-              <label class="checkbox-line"><input name="sendInitialCarriageReturn" type="checkbox"> Send a carriage return after connecting</label>
-              <label>Expect / send steps
-                <textarea name="expectSend" rows="4" placeholder="Username: =&gt; admin&#10;Password: =&gt; secret&#10;Router# =&gt; enable&#10;Password: =&gt; secret :: 15000" spellcheck="false"></textarea>
-              </label>
-              <p>One step per line: <code>expect =&gt; send</code>, optionally <code>:: milliseconds</code> for the timeout. Use <code>\r</code> and <code>\n</code> in responses.</p>
-            </div>
-          </details>
-          <details id="device-logging-options" class="connection-options">
-            <summary>Logging</summary>
-            <div class="option-fields">
-              <div class="field-row">
-                <label>Log format<select name="logMode"><option value="raw">Raw bytes</option><option value="screen">Screen text</option></select></label>
-                <label>File name<input name="logFilename" maxlength="120" placeholder="switchyard-%h-%Y%m%d.log" spellcheck="false"></label>
-              </div>
-              <div class="check-options">
-                <label><input name="logStartOnConnect" type="checkbox"> Start logging on connect</label>
-                <label><input name="logTimestamp" type="checkbox"> Timestamp each line</label>
-                <label><input name="logMidnightRollover" type="checkbox"> New file at midnight</label>
-                <label><input name="logUniqueName" type="checkbox" checked> Never overwrite a log</label>
-                <label><input name="logAppend" type="checkbox"> Append to an existing file</label>
-              </div>
-              <p>Logs can contain commands or sensitive values echoed by the remote terminal. %h is the host; date tokens such as %Y%m%d are supported.</p>
-            </div>
-          </details>
-          <p class="form-error" id="form-error" role="alert" hidden></p>
-        </div>
-        <footer class="dialog-footer">
-          <button type="button" class="button danger" id="delete-device" hidden>Remove device</button>
-          <button type="button" class="button secondary" id="reset-connection-defaults" hidden>Reset defaults</button>
-          <div class="dialog-actions">
-            <button type="button" class="button secondary" id="dialog-cancel">Cancel</button>
-            <button type="submit" class="button primary" id="dialog-submit"></button>
-          </div>
-        </footer>
-      </form>
+      <div id="connection-dialog-slot"></div>
     </dialog>
     <dialog id="credential-editor" aria-labelledby="credential-editor-title">
       <form id="credential-form">
@@ -450,13 +323,139 @@
               <header class="settings-pane-header">
                 <h3 id="settings-pane-connection-title">Connection defaults</h3>
                 <p class="settings-pane-hint">Prefill SSH options and terminal preferences for new devices.</p>
+                <p id="connection-defaults-status" class="settings-status" role="status"></p>
               </header>
               <div class="settings-pane-body">
-                <button type="button" class="settings-launch" id="connection-defaults">
-                  <span class="settings-launch-label">Edit connection defaults</span>
-                  <span class="settings-launch-hint">Username, port, SSH options, terminal preferences, and logon actions applied to a new device or Express connect.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
+                <div id="connection-form-slot">
+              <form id="connection-form">
+                <header class="dialog-header">
+                  <h2 id="dialog-title"></h2>
+                  <button type="button" class="icon-button" id="dialog-close" aria-label="Close dialog" data-icon="close"></button>
+                </header>
+                <div class="dialog-fields">
+                  <label id="field-quick-save" hidden><input type="checkbox" id="quick-save"> Save to device library</label>
+                  <label id="field-name">Device name<input id="name" name="name" maxlength="80" placeholder="Core switch"></label>
+                  <label id="field-host">Host or SSH alias<input id="host" name="host" maxlength="253" placeholder="router.example.net" autocomplete="off" spellcheck="false" required></label>
+                  <div class="field-row">
+                    <label>Username <span class="optional">Optional</span><input name="username" maxlength="128" placeholder="SSH default" autocomplete="off" spellcheck="false"></label>
+                    <label>Port <span class="optional">Optional</span><input type="number" name="port" min="1" max="65535" placeholder="SSH default"></label>
+                  </div>
+                  <label id="field-group">Folder <span class="optional">Optional</span><input name="group" maxlength="60" placeholder="Lab / Switches"></label>
+                  <label id="field-description" hidden>Description<input name="description" maxlength="250" placeholder="Role or location"></label>
+                  <label id="field-credential" hidden>Saved login
+                    <select name="credentialId" id="device-credential"><option value="">Use OpenSSH authentication</option></select>
+                  </label>
+                  <label id="field-protocol">Protocol
+                    <select id="protocol"><option value="ssh">SSH terminal</option><option value="sftp">SFTP</option><option value="telnet">Telnet</option><option value="raw">Raw TCP</option></select>
+                  </label>
+                  <label id="field-device-protocol">Protocol
+                    <select name="protocol" id="device-protocol">
+                      <option value="ssh">SSH</option>
+                      <option value="sftp">SFTP</option>
+                      <option value="telnet">Telnet</option>
+                      <option value="raw">Raw TCP</option>
+                    </select>
+                  </label>
+                  <details id="connection-options" class="connection-options">
+                    <summary>SSH options</summary>
+                    <div class="option-fields">
+                      <label>Identity file<input name="identityFile" maxlength="4096" placeholder="OpenSSH private key path"></label>
+                      <label>Certificate file<input name="certificateFile" maxlength="4096" placeholder="OpenSSH certificate path"></label>
+                      <label>Jump host<input name="jumpHost" maxlength="253" placeholder="Hostname or OpenSSH alias"></label>
+                      <label>Key exchange
+                        <select name="keyExchange" id="key-exchange">
+                          <option value="default">OpenSSH default</option>
+                          <option value="post-quantum">Post-quantum preferred</option>
+                          <option value="post-quantum-only">Post-quantum only</option>
+                        </select>
+                      </label>
+                      <p class="hint" id="key-exchange-hint">Checking the OpenSSH client for post-quantum key exchange…</p>
+                      <div class="field-row">
+                        <label>Keepalive (seconds)<input name="keepAlive" type="number" min="1" max="3600"></label>
+                        <label>Local SOCKS port<input name="socksPort" type="number" min="1" max="65535"></label>
+                      </div>
+                      <div class="check-options">
+                        <label><input name="compression" type="checkbox"> Compression</label>
+                        <label><input name="forwardAgent" type="checkbox"> Agent forwarding</label>
+                        <label><input name="forwardX11" type="checkbox"> X11 forwarding</label>
+                      </div>
+                      <label>TCP forwarding
+                        <select name="forwardDirection" id="forward-direction">
+                          <option value="">Use OpenSSH config</option>
+                          <option value="local">Local to remote</option>
+                          <option value="remote">Remote to local</option>
+                        </select>
+                      </label>
+                      <div id="forward-fields" class="option-fields" hidden>
+                        <label>Destination host<input name="forwardHost" maxlength="253" placeholder="127.0.0.1"></label>
+                        <div class="field-row">
+                          <label>Listen port<input name="listenPort" type="number" min="1" max="65535"></label>
+                          <label>Destination port<input name="targetPort" type="number" min="1" max="65535"></label>
+                        </div>
+                        <p>The requested listener binds to loopback.</p>
+                      </div>
+                    </div>
+                  </details>
+                  <details id="device-terminal-options" class="connection-options">
+                    <summary>Terminal preferences</summary>
+                    <div class="option-fields">
+                      <div class="field-row">
+                        <label>Color scheme<select name="terminalTheme"><option value="">App default</option><option value="dark">Switchyard dark</option><option value="light">Light</option><option value="solarized">Solarized dark</option><option value="system">Follow system</option></select></label>
+                        <label>Cursor<select name="terminalCursor"><option value="">Default</option><option value="block">Block</option><option value="bar">Bar</option><option value="underline">Underline</option></select></label>
+                      </div>
+                      <div class="field-row">
+                        <label>Font size<input name="terminalFontSize" type="number" min="10" max="32" placeholder="App default"></label>
+                        <label>Scrollback lines<input name="terminalScrollback" type="number" min="100" max="128000" placeholder="App default"></label>
+                      </div>
+                      <div class="field-row">
+                        <label>Columns<input name="terminalColumns" type="number" min="2" max="1000" placeholder="Fit window"></label>
+                        <label>Rows<input name="terminalRows" type="number" min="1" max="500" placeholder="Fit window"></label>
+                      </div>
+                      <label>Terminal emulation<select name="terminalTerm"><option value="">Default (xterm-256color)</option><option value="xterm-256color">xterm (256 colors)</option><option value="xterm">xterm</option><option value="vt100">VT100</option><option value="vt102">VT102</option><option value="vt220">VT220</option><option value="vt320">VT320</option><option value="ansi">ANSI</option><option value="scoansi">SCO ANSI</option><option value="linux">Linux console</option><option value="dumb">Dumb terminal</option></select></label>
+                      <p>The SSH terminal type sets TERM on the device. Telnet negotiates the same value.</p>
+                    </div>
+                  </details>
+                  <details id="device-logon-options" class="connection-options">
+                    <summary>Logon actions</summary>
+                    <div class="option-fields">
+                      <label class="checkbox-line"><input name="logonEnabled" type="checkbox" checked> Run these actions automatically when connecting</label>
+                      <label>Initial command<input name="initialCommand" maxlength="4000" placeholder="show version" spellcheck="false"></label>
+                      <label class="checkbox-line"><input name="sendInitialCarriageReturn" type="checkbox"> Send a carriage return after connecting</label>
+                      <label>Expect / send steps
+                        <textarea name="expectSend" rows="4" placeholder="Username: =&gt; admin&#10;Password: =&gt; secret&#10;Router# =&gt; enable&#10;Password: =&gt; secret :: 15000" spellcheck="false"></textarea>
+                      </label>
+                      <p>One step per line: <code>expect =&gt; send</code>, optionally <code>:: milliseconds</code> for the timeout. Use <code>\r</code> and <code>\n</code> in responses.</p>
+                    </div>
+                  </details>
+                  <details id="device-logging-options" class="connection-options">
+                    <summary>Logging</summary>
+                    <div class="option-fields">
+                      <div class="field-row">
+                        <label>Log format<select name="logMode"><option value="raw">Raw bytes</option><option value="screen">Screen text</option></select></label>
+                        <label>File name<input name="logFilename" maxlength="120" placeholder="switchyard-%h-%Y%m%d.log" spellcheck="false"></label>
+                      </div>
+                      <div class="check-options">
+                        <label><input name="logStartOnConnect" type="checkbox"> Start logging on connect</label>
+                        <label><input name="logTimestamp" type="checkbox"> Timestamp each line</label>
+                        <label><input name="logMidnightRollover" type="checkbox"> New file at midnight</label>
+                        <label><input name="logUniqueName" type="checkbox" checked> Never overwrite a log</label>
+                        <label><input name="logAppend" type="checkbox"> Append to an existing file</label>
+                      </div>
+                      <p>Logs can contain commands or sensitive values echoed by the remote terminal. %h is the host; date tokens such as %Y%m%d are supported.</p>
+                    </div>
+                  </details>
+                  <p class="form-error" id="form-error" role="alert" hidden></p>
+                </div>
+                <footer class="dialog-footer">
+                  <button type="button" class="button danger" id="delete-device" hidden>Remove device</button>
+                  <button type="button" class="button secondary" id="reset-connection-defaults" hidden>Reset defaults</button>
+                  <div class="dialog-actions">
+                    <button type="button" class="button secondary" id="dialog-cancel">Cancel</button>
+                    <button type="submit" class="button primary" id="dialog-submit"></button>
+                  </div>
+                </footer>
+              </form>
+                </div>
                 <p class="settings-note">Saved devices keep their own values; defaults only seed new connections.</p>
               </div>
             </section>

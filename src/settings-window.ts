@@ -53,7 +53,10 @@ export const settingsSections: SettingsSection[] = [
     hint: "Prefill SSH options and terminal preferences for new devices.",
     terms: ["defaults", "ssh", "options", "port", "username", "keepalive", "compression", "jump host", "logon", "logging"],
     items: [
-      { anchor: "connection-defaults", label: "Edit connection defaults", terms: ["ssh options", "terminal preferences", "logon", "logging"] },
+      { anchor: "connection-options", label: "Default SSH options", terms: ["identity file", "jump host", "keepalive", "compression", "agent forwarding"] },
+      { anchor: "device-terminal-options", label: "Default terminal preferences", terms: ["theme", "cursor", "font", "columns", "rows", "term"] },
+      { anchor: "dialog-submit", label: "Save defaults", terms: ["apply", "save"] },
+      { anchor: "reset-connection-defaults", label: "Reset defaults", terms: ["clear", "restore"] },
     ],
   },
   {

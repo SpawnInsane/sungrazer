@@ -74,7 +74,7 @@ describe("Settings registry integrity", () => {
     const olderIds = [
       "local-shell","serial-console","command-window","terminal-find","terminal-hex","compose-terminal",
       "saved-commands","vault-entries","keyword-sets","known-hosts-list","session-logging","export-transcript","print-transcript",
-      "import-devices","export-devices","connection-defaults","open-notes","terminal-theme","terminal-font-size",
+      "import-devices","export-devices","connection-options","device-terminal-options","dialog-submit","reset-connection-defaults","terminal-theme","terminal-font-size",
       "terminal-scrollback","reopen-devices","update-check","update-auto","update-prereleases"
     ];
     const allAnchors = new Set<string>();
@@ -119,13 +119,13 @@ describe("filterSettings", () => {
     expect(terminalEntry!.items.length).toBeGreaterThan(0);
   });
 
-  it("query matching only a row returns that section with exactly the matching rows", () => {
+  it("query matching rows returns only sections with matching rows", () => {
     const result = filterSettings("font");
-    expect(result).toHaveLength(1);
-    const section = result[0];
-    expect(section.section.id).toBe("terminal");
-    expect(section.items.find(item => item.anchor === "terminal-font-size")).not.toBeUndefined();
-    expect(section.items.filter(item => item.anchor === "terminal-font-size")).toHaveLength(1);
+    expect(result.length).toBeGreaterThan(0);
+    // Every listed section must carry at least one matching row.
+    for (const entry of result) expect(entry.items.length).toBeGreaterThan(0);
+    const terminalEntry = result.find((entry) => entry.section.id === "terminal");
+    expect(terminalEntry?.items.filter((item) => item.anchor === "terminal-font-size")).toHaveLength(1);
   });
 
   it("multi-token query requires every token to match", () => {
