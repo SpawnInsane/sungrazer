@@ -49,23 +49,41 @@ jobs:
         if: steps.merged_pull_request.outputs.publish == 'true'
         run: node .github/scripts/detect-program-changes.test.cjs
 
-      # A merge that only touches documentation or repository bookkeeping cannot
-      # change the app, so it does not deserve its own release candidate and
-      # installer builds. Only the merge itself counts: the change this
-      # promotion adds to pre-release, compared with the previous pre-release
-      # tip. An unresolvable merge parent keeps the build running.
+      - name: Test release version calculation
+        if: steps.merged_pull_request.outputs.publish == 'true'
+        run: node .github/scripts/calculate-release-version.test.cjs
+
+      - name: Calculate release candidate version
+        if: steps.merged_pull_request.outputs.publish == 'true'
+        id: calculated_version
+        run: node .github/scripts/calculate-release-version.cjs --channel=rc
+
+      # The gate asks whether pre-release carries program changes that no
+      # published release includes yet, not whether this merge itself touched
+      # the program: a candidate whose build failed, or one skipped because a
+      # release pull request was open, must be rebuilt by the next merge instead
+      # of being lost behind a documentation-only one. The base is the release
+      # pre-release is compared against, which is the last candidate, or the
+      # last stable release when no candidate exists yet.
       - name: Detect program changes
         if: steps.merged_pull_request.outputs.publish == 'true'
         id: program_changes
         env:
-          HEAD_SHA: ${{ github.sha }}
+          BASE_TAG: ${{ steps.calculated_version.outputs.previous_tag }}
         run: |
-          if ! git rev-parse --verify --quiet "${HEAD_SHA}^1" >/dev/null; then
-            echo "::warning::Could not resolve the merge parent of ${HEAD_SHA}; assuming program changes."
+          if [ -z "${BASE_TAG}" ] || ! git rev-parse --verify --quiet "${BASE_TAG}^{commit}" >/dev/null; then
+            echo "::warning::No published release tag to compare pre-release with; assuming program changes."
             echo "program_changed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git diff --name-only "${HEAD_SHA}^1" "${HEAD_SHA}" > "$RUNNER_TEMP/changed-paths.txt"
+          git diff --name-only "${BASE_TAG}" HEAD > "$RUNNER_TEMP/changed-paths.txt"
+          if [ ! -s "$RUNNER_TEMP/changed-paths.txt" ]; then
+            # HEAD is the commit that release was cut from: a re-run on an
+            # already published revision has nothing to publish.
+            echo "HEAD is the commit ${BASE_TAG} was cut from; nothing to release."
+            echo "program_changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           node .github/scripts/detect-program-changes.cjs "$RUNNER_TEMP/changed-paths.txt"
 
       - name: Decide whether to publish a prerelease
@@ -74,13 +92,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PROGRAM_CHANGED: ${{ steps.program_changes.outputs.program_changed }}
+          BASE_TAG: ${{ steps.calculated_version.outputs.previous_tag }}
         run: |
           if [ "${PROGRAM_CHANGED:-}" != 'true' ]; then
-            echo "This merge into pre-release only changes documentation or repository files; not cutting a release candidate."
+            echo "pre-release carries no program changes beyond ${BASE_TAG:-the last release}; not cutting a release candidate."
             {
               echo "### Release candidate skipped"
               echo
-              echo "This merge into \`pre-release\` only changes documentation or repository files, so it cannot change the app: no release candidate and no installers were built. The next merge that changes the program cuts the candidate and carries these changes with it."
+              echo "Since the last published release (\`${BASE_TAG}\`), \`pre-release\` carries no program changes — only documentation and repository files, or nothing at all — so it cannot change the app: no release candidate and no installers were built. The next merge that brings a program change cuts the candidate and carries these changes with it."
             } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -111,15 +130,6 @@ jobs:
             exit 0
           fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
-
-      - name: Test release version calculation
-        if: steps.release_needed.outputs.publish == 'true'
-        run: node .github/scripts/calculate-release-version.test.cjs
-
-      - name: Calculate release candidate version
-        if: steps.release_needed.outputs.publish == 'true'
-        id: calculated_version
-        run: node .github/scripts/calculate-release-version.cjs --channel=rc
 
   prepare_version:
     needs: calculate_version

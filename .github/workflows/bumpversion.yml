@@ -25,27 +25,36 @@ jobs:
       - name: Test the changed-path classifier
         run: node .github/scripts/detect-program-changes.test.cjs
 
-      # Only the merge itself counts: the change this promotion adds to main,
-      # compared with the previous main tip. A merge that only touches
-      # documentation or repository bookkeeping does not publish a stable
-      # release, so no installers are built for it. An unresolvable merge parent
-      # keeps the build running.
-      - name: Detect program changes
-        id: program_changes
-        env:
-          HEAD_SHA: ${{ github.sha }}
-        run: |
-          if ! git rev-parse --verify --quiet "${HEAD_SHA}^1" >/dev/null; then
-            echo "::warning::Could not resolve the merge parent of ${HEAD_SHA}; assuming program changes."
-            echo "program_changed=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git diff --name-only "${HEAD_SHA}^1" "${HEAD_SHA}" > "$RUNNER_TEMP/changed-paths.txt"
-          node .github/scripts/detect-program-changes.cjs "$RUNNER_TEMP/changed-paths.txt"
-
       - name: Calculate release version
         id: calculated_version
         run: node .github/scripts/calculate-release-version.cjs --channel=stable
+
+      # The gate asks whether main carries program changes that no published
+      # release includes yet, not whether this promotion itself touched the
+      # program, so a candidate whose build failed or was skipped is rebuilt
+      # instead of being lost behind a documentation-only promotion. The base is
+      # the last stable release, which is what the version calculation compares
+      # the promoted candidate with.
+      - name: Detect program changes
+        id: program_changes
+        env:
+          BASE_TAG: ${{ steps.calculated_version.outputs.previous_tag }}
+        run: |
+          if [ -z "${BASE_TAG}" ] || ! git rev-parse --verify --quiet "${BASE_TAG}^{commit}" >/dev/null; then
+            echo "::warning::No published release tag to compare main with; assuming program changes."
+            echo "program_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only "${BASE_TAG}" HEAD > "$RUNNER_TEMP/changed-paths.txt"
+          if [ ! -s "$RUNNER_TEMP/changed-paths.txt" ]; then
+            # HEAD is the commit that release was cut from: a re-run on an
+            # already published revision has nothing to publish.
+            echo "HEAD is the commit ${BASE_TAG} was cut from; nothing to release."
+            echo "program_changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node .github/scripts/detect-program-changes.cjs "$RUNNER_TEMP/changed-paths.txt"
+
       - name: Verify checked-in version
         env:
           CALCULATED_TAG: ${{ steps.calculated_version.outputs.new_tag }}
