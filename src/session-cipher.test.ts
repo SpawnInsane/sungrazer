@@ -40,13 +40,13 @@ describe("status bar encryption summary", () => {
     expect(describeCipher("ssh", null)).toBeNull();
   });
 
-  it("names the authentication algorithm and keeps the cipher on hover", () => {
+  it("names the key-exchange SHA when the cipher authenticates itself", () => {
     const summary = describeCipher("ssh", negotiated());
     expect(summary).not.toBeNull();
-    expect(summary!.label).toBe("Poly1305");
+    expect(summary!.label).toBe("SHA2-256");
     expect(summary!.state).toBe("secure");
     expect(summary!.detail).toContain("Encryption: ChaCha20-Poly1305");
-    expect(summary!.detail).toContain("Authentication: Poly1305");
+    expect(summary!.detail).toContain("Authentication: Poly1305 inside the cipher");
     expect(summary!.detail).toContain("Key exchange: MLKEM768X25519-SHA256");
     expect(summary!.detail).toContain("Host key: SSH-ED25519");
   });
@@ -69,13 +69,36 @@ describe("status bar encryption summary", () => {
     expect(summary!.detail).toContain("Authentication: SHA2-256");
   });
 
-  it("uses the authenticator built into an AEAD cipher", () => {
+  it("still names the AEAD authenticator in the tooltip", () => {
     const summary = describeCipher(
       "ssh",
-      negotiated({ clientToServer: "aes256-gcm", serverToClient: "aes256-gcm" }),
+      negotiated({
+        clientToServer: "aes256-gcm",
+        serverToClient: "aes256-gcm",
+        kex: "ecdh-sha2-nistp384",
+      }),
     );
-    expect(summary!.label).toBe("GHASH");
+    expect(summary!.label).toBe("SHA2-384");
     expect(summary!.detail).toContain("Encryption: AES-256-GCM");
+    expect(summary!.detail).toContain("Authentication: GHASH inside the cipher");
+  });
+
+  it("shows SHA2-256 for a ChaCha20 session negotiated with curve25519-sha256", () => {
+    const summary = describeCipher(
+      "ssh",
+      negotiated({ kex: "curve25519-sha256", hostKey: "ssh-ed25519" }),
+    );
+    expect(summary!.label).toBe("SHA2-256");
+    expect(summary!.detail).toContain("Encryption: ChaCha20-Poly1305");
+    expect(summary!.detail).toContain("Key exchange: CURVE25519-SHA256");
+  });
+
+  it("reads a SHA-512 key exchange", () => {
+    const summary = describeCipher(
+      "ssh",
+      negotiated({ kex: "sntrup761x25519-sha512" }),
+    );
+    expect(summary!.label).toBe("SHA2-512");
   });
 
   it("marks a legacy session as weak instead of secure", () => {

@@ -540,7 +540,7 @@ function renderSessionStatus() {
     cipherLabel.textContent = cipher.label;
     cipherBadge.dataset.cipher = cipher.state;
     cipherBadge.title = cipher.detail;
-    cipherBadge.setAttribute("aria-label", `${cipher.label} authentication. ${cipher.detail.replace(/\n+/g, ". ")}`);
+    cipherBadge.setAttribute("aria-label", `${cipher.label} hash algorithm. ${cipher.detail.replace(/\n+/g, ". ")}`);
   }
   sessionAction.hidden = !active || active.state === "starting" || active.state === "stopping";
   sessionAction.textContent = active?.state === "ended" ? "Reconnect" : "Disconnect";
