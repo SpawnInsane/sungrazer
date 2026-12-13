@@ -501,9 +501,30 @@ input::placeholder { color: #849ab2; opacity: 1; }
   line-height: 1.4;
   white-space: nowrap;
   cursor: default;
+  transition: color 0.2s, border-color 0.2s, background 0.2s, box-shadow 0.2s;
 }
 .cipher-badge .cipher-glyph svg { width: 12px; height: 12px; }
+.cipher-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.05; }
+.cipher-safety {
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7ce7f2;
+  text-shadow: 0 0 6px rgba(90, 225, 240, 0.55);
+}
 .cipher-badge[data-cipher="secure"] { color: var(--accent); border-color: #2f5c4b; background: #10241c; }
+.cipher-badge[data-cipher="secure"][data-post-quantum="true"] {
+  color: #86e7f5;
+  border-color: #2f7383;
+  background: #0a2029;
+  box-shadow: 0 0 12px rgba(74, 210, 230, 0.38), 0 0 3px rgba(74, 210, 230, 0.75);
+  text-shadow: 0 0 8px rgba(90, 225, 240, 0.35);
+}
+.cipher-badge[data-cipher="secure"][data-post-quantum="true"] .cipher-glyph {
+  filter: drop-shadow(0 0 4px rgba(90, 225, 240, 0.75));
+}
 .cipher-badge[data-cipher="weak"] { color: #f1cb87; border-color: #5c4a24; background: #241d10; }
 .cipher-badge[data-cipher="none"] { color: #f2a09c; border-color: #5c2f2d; background: #241313; }
 
