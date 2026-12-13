@@ -10,7 +10,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const repository = process.env.GITHUB_REPOSITORY || "SpawnInsane/switchyard-ssh";
+const repository = process.env.GITHUB_REPOSITORY || "SpawnInsane/sungrazer-ssh";
 
 // Updater platform keys are limited to the bundles Tauri supports for updates.
 const artifacts = [

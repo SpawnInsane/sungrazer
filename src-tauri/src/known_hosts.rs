@@ -66,7 +66,7 @@ pub fn remove(text: &str, line: usize) -> Result<String, String> {
         .ok_or("That known-host entry no longer exists. Refresh the list.")?;
     let entry = parse_line(line, target).ok_or("That line is not a known-host entry.")?;
     let marker = format!(
-        "# Switchyard removed {} ({}) from line {}",
+        "# Sungrazer SSH removed {} ({}) from line {}",
         entry.hosts,
         entry.key_type,
         line + 1
@@ -172,7 +172,7 @@ router.example.com,10.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJdD7y3lYq0Q0l9M
     #[test]
     fn removal_marks_the_line_and_keeps_the_rest() {
         let updated = remove(SAMPLE, 1).unwrap();
-        assert!(updated.contains("# Switchyard removed router.example.com,10.0.0.1"));
+        assert!(updated.contains("# Sungrazer SSH removed router.example.com,10.0.0.1"));
         assert!(!updated.contains("AAAAC3NzaC1lZDI1NTE5"));
         assert!(updated.contains("|1|abcdefghijklmnopqrstuvwxyz=|"));
         assert!(remove(SAMPLE, 0).is_err());

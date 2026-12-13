@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible problem with Switchyard SSH.
+description: Report a reproducible problem with Sungrazer SSH.
 title: "[Bug]: "
 labels:
   - bug
@@ -7,9 +7,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve Switchyard SSH.
+        Thanks for helping improve Sungrazer SSH.
 
-        Do not include passwords, private keys, device credentials, or sensitive terminal output. Redact production hostnames and addresses where they are not needed to reproduce the problem. Report security vulnerabilities privately through [GitHub Security Advisories](https://github.com/SpawnInsane/switchyard-ssh/security/advisories/new).
+        Do not include passwords, private keys, device credentials, or sensitive terminal output. Redact production hostnames and addresses where they are not needed to reproduce the problem. Report security vulnerabilities privately through [GitHub Security Advisories](https://github.com/SpawnInsane/sungrazer-ssh/security/advisories/new).
 
   - type: checkboxes
     id: existing-issue

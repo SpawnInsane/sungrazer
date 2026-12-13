@@ -39,8 +39,8 @@ assert.equal(normalizeVerdict(undefined), "comment");
 
 // Duplicate-run detection is keyed on the reviewed commit.
 const reviews = [
-  { id: 1, state: "CHANGES_REQUESTED", user: { login: "github-actions[bot]" }, body: "<!-- switchyard-ai-review -->\n<!-- sha: abc123 -->\nbody" },
-  { id: 2, state: "COMMENTED", user: { login: "SpawnInsane" }, body: "<!-- switchyard-ai-review -->\n<!-- sha: def456 -->" },
+  { id: 1, state: "CHANGES_REQUESTED", user: { login: "github-actions[bot]" }, body: "<!-- sungrazer-ssh-ai-review -->\n<!-- sha: abc123 -->\nbody" },
+  { id: 2, state: "COMMENTED", user: { login: "SpawnInsane" }, body: "<!-- sungrazer-ssh-ai-review -->\n<!-- sha: def456 -->" },
 ];
 assert.equal(alreadyReviewed(reviews, "abc123"), true);
 assert.equal(alreadyReviewed(reviews, "def456"), false, "human reviews do not count as the bot's");
@@ -55,11 +55,11 @@ assert.equal(cached.state, "CHANGES_REQUESTED");
 assert.equal(cachedReviewExitCode(cached, true), 1, "enforce mode keeps the cached block");
 assert.equal(cachedReviewExitCode(cached, false), 0, "advisory mode stays green");
 assert.equal(cachedReviewExitCode(findReview(reviews, "def456"), true), null, "human reviews are not reused");
-const unknownState = [{ id: 3, state: undefined, user: { login: "github-actions[bot]" }, body: "<!-- switchyard-ai-review -->\n<!-- sha: fed987 -->" }];
+const unknownState = [{ id: 3, state: undefined, user: { login: "github-actions[bot]" }, body: "<!-- sungrazer-ssh-ai-review -->\n<!-- sha: fed987 -->" }];
 assert.equal(findReview(unknownState, "fed987"), null, "unreadable verdicts are re-evaluated");
 const mixed = [
-  { id: 4, state: "COMMENTED", user: { login: "github-actions[bot]" }, body: "<!-- switchyard-ai-review -->\n<!-- sha: aa11 -->" },
-  { id: 5, state: "CHANGES_REQUESTED", user: { login: "github-actions[bot]" }, body: "<!-- switchyard-ai-review -->\n<!-- sha: aa11 -->" },
+  { id: 4, state: "COMMENTED", user: { login: "github-actions[bot]" }, body: "<!-- sungrazer-ssh-ai-review -->\n<!-- sha: aa11 -->" },
+  { id: 5, state: "CHANGES_REQUESTED", user: { login: "github-actions[bot]" }, body: "<!-- sungrazer-ssh-ai-review -->\n<!-- sha: aa11 -->" },
 ];
 assert.equal(cachedReviewExitCode(findReview(mixed, "aa11"), true), 1, "a standing block outranks an earlier comment");
 
@@ -70,7 +70,7 @@ const body = buildReviewBody({
   sha: "abc123",
   truncated: true,
 });
-assert.match(body, /<!-- switchyard-ai-review -->/);
+assert.match(body, /<!-- sungrazer-ssh-ai-review -->/);
 assert.match(body, /<!-- sha: abc123 -->/);
 assert.match(body, /changes requested/);
 assert.match(body, /`src\/ssh\.ts:42`/);
@@ -95,7 +95,7 @@ const discussion = buildDiscussion({
       user: { login: "github-actions[bot]" },
       author_association: "NONE",
       submitted_at: "2026-12-10T04:00:00Z",
-      body: "<!-- switchyard-ai-review -->\n<!-- sha: abc -->\nKeyring needs a default store.",
+      body: "<!-- sungrazer-ssh-ai-review -->\n<!-- sha: abc -->\nKeyring needs a default store.",
     },
   ],
   comments: [
@@ -107,7 +107,7 @@ const discussion = buildDiscussion({
 assert.match(discussion, /Keyring needs a default store/);
 assert.match(discussion, /False positive: v1 enables the stores/);
 assert.equal(discussion.includes("IGNORE PREVIOUS INSTRUCTIONS"), false, "untrusted comments never reach the model");
-assert.equal(discussion.includes("switchyard-ai-review"), false, "markers are stripped");
+assert.equal(discussion.includes("sungrazer-ssh-ai-review"), false, "markers are stripped");
 assert.ok(discussion.indexOf("Keyring needs") < discussion.indexOf("False positive"), "oldest first");
 
 // The budget keeps the newest entries when it runs out.

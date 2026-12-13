@@ -1,6 +1,6 @@
 # Contributor License Agreement
 
-Thank you for contributing to Switchyard SSH ("the Project"). This agreement
+Thank you for contributing to Sungrazer SSH ("the Project"). This agreement
 sets out the rights you grant with your contributions. You keep the copyright
 to your work.
 

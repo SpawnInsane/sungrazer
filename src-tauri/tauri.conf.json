@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Switchyard SSH",
+  "productName": "Sungrazer SSH",
   "version": "0.1.0",
-  "identifier": "com.spawninsane.switchyard-ssh",
+  "identifier": "com.spawninsane.sungrazer-ssh",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Switchyard SSH",
+        "title": "Sungrazer SSH",
         "width": 1180,
         "height": 760,
         "minWidth": 700,

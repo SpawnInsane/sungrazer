@@ -8,7 +8,7 @@ export interface CommandWindowActions {
   count(scope: SendScope): number;
 }
 
-const historyKey = "switchyard-command-history-v1";
+const historyKey = "sungrazer-ssh-command-history-v1";
 const MAX_HISTORY = 50;
 
 export function bindCommandWindow(actions: CommandWindowActions) {

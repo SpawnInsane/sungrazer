@@ -1,6 +1,6 @@
 //! Post-quantum key exchange support for the OpenSSH client the app runs.
 //!
-//! switchyard-ssh drives the system `ssh`/`sftp` binaries, so whether a session
+//! sungrazer-ssh drives the system `ssh`/`sftp` binaries, so whether a session
 //! can use post-quantum cryptography is decided by that client. This module
 //! asks the client what it supports (`ssh -V` for the version, `ssh -G` for the
 //! effective algorithm lists) and turns the answer into the explicit algorithm
