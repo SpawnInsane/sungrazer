@@ -23,6 +23,11 @@ pub struct CipherInfo {
     pub kex: String,
     /// Host key algorithm OpenSSH verified before authenticating.
     pub host_key: String,
+    /// True when the key exchange is a post-quantum hybrid (ML-KEM or
+    /// sntrup761 combined with a classical method).
+    pub post_quantum: bool,
+    /// True when the host key the server proved signs with ML-DSA.
+    pub post_quantum_host_key: bool,
     /// True when either direction uses a cipher or MAC that is no longer
     /// considered safe (CBC mode, 3DES, RC4, MD5, SHA-1, or plaintext).
     pub weak: bool,
@@ -51,8 +56,12 @@ pub fn parse_debug_cipher(log: &str) -> Option<CipherInfo> {
         server_mac,
         kex: last_field(log, KEX_ALGORITHM),
         host_key: last_field(log, HOST_KEY_ALGORITHM),
+        post_quantum: false,
+        post_quantum_host_key: false,
         weak: false,
     };
+    info.post_quantum = crate::post_quantum::is_post_quantum_kex(&info.kex);
+    info.post_quantum_host_key = crate::post_quantum::is_post_quantum_host_key(&info.host_key);
     info.weak = info.is_weak();
     Some(info)
 }
@@ -152,6 +161,8 @@ mod tests {
         assert_eq!(info.server_mac, "<implicit>");
         assert_eq!(info.kex, "mlkem768x25519-sha256");
         assert_eq!(info.host_key, "ssh-ed25519");
+        assert!(info.post_quantum, "ML-KEM with X25519 is a post-quantum hybrid");
+        assert!(!info.post_quantum_host_key);
         assert!(!info.weak);
     }
 
@@ -174,6 +185,16 @@ mod tests {
             parse_debug_cipher(&md5).unwrap().weak,
             "an MD5 MAC is legacy"
         );
+    }
+
+    #[test]
+    fn recognises_a_post_quantum_signature_and_sntrup_hybrid() {
+        let log = session_log(CHACHA, CHACHA, "<implicit>")
+            .replace("mlkem768x25519-sha256", "sntrup761x25519-sha512")
+            .replace("ssh-ed25519", "ssh-mldsa44-ed25519");
+        let info = parse_debug_cipher(&log).unwrap();
+        assert!(info.post_quantum);
+        assert!(info.post_quantum_host_key);
     }
 
     #[test]
