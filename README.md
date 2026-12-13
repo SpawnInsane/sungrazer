@@ -99,7 +99,7 @@ Each SSH device can set its key exchange under **SSH options → Key exchange**:
 - **Post-quantum preferred** puts every post-quantum method the client offers first and keeps its classical methods as a fallback.
 - **Post-quantum only** refuses to connect unless a post-quantum method is negotiated.
 
-The editor shows what the installed client supports and disables the post-quantum choices when it supports none. The Windows inbox client (9.5p2) supports none; install Win32-OpenSSH 9.9 or newer to enable this. The status bar turns the badge teal with a soft glow, prefixes it with **PQ**, and adds a smaller **PQ Safe** line when the negotiated key exchange is a post-quantum hybrid. Its tooltip marks a host key as post-quantum when the server proves an ML-DSA key. Key agreement and authentication are reported separately: a hybrid key exchange protects recorded traffic from later decryption, while the host key algorithm says how the device proved its identity.
+The editor shows what the installed client supports and disables the post-quantum choices when it supports none. The Windows inbox client (9.5p2) supports none; install Win32-OpenSSH 9.9 or newer to enable this. The status bar turns the badge teal with a soft glow and adds a smaller **PQ Safe** line when the negotiated key exchange is a post-quantum hybrid. Its tooltip marks a host key as post-quantum when the server proves an ML-DSA key. Key agreement and authentication are reported separately: a hybrid key exchange protects recorded traffic from later decryption, while the host key algorithm says how the device proved its identity.
 
 ## Repository releases
 

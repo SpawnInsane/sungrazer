@@ -45,7 +45,7 @@ describe("status bar encryption summary", () => {
   it("names the key-exchange SHA when the cipher authenticates itself", () => {
     const summary = describeCipher("ssh", negotiated({ postQuantum: true }));
     expect(summary).not.toBeNull();
-    expect(summary!.label).toBe("PQ \u00b7 SHA2-256");
+    expect(summary!.label).toBe("SHA2-256");
     expect(summary!.state).toBe("secure");
     expect(summary!.postQuantum).toBe(true);
     expect(summary!.detail).toContain("Encryption: ChaCha20-Poly1305");
