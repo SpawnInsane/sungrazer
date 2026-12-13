@@ -328,9 +328,9 @@ impl Profiles {
     pub fn import_backup(&self, path: &Path) -> Result<(usize, usize), String> {
         let bytes = fs::read(path).map_err(|err| format!("Could not read the backup: {err}"))?;
         let backup: Backup = serde_json::from_slice(&bytes)
-            .map_err(|_| "Choose a Switchyard device backup with version 1.".to_string())?;
+            .map_err(|_| "Choose a Sungrazer SSH device backup with version 1.".to_string())?;
         if backup.version != 1 {
-            return Err("Choose a Switchyard device backup with version 1.".into());
+            return Err("Choose a Sungrazer SSH device backup with version 1.".into());
         }
         let total = backup.devices.len();
         let (_, added) = self.import_entries(backup.devices, &HashSet::new())?;

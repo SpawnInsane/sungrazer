@@ -96,8 +96,9 @@ describe("Settings registry integrity", () => {
   });
 
   it("keeps the persisted last-section storage key stable", () => {
-    // Renaming this would silently drop the section a user last had open.
-    expect(settingsLastSectionKey).toBe("switchyard.settings.section");
+    // Changing this key silently drops the section a user last had open; it is
+    // tied to the product name so a rename carries it over deliberately.
+    expect(settingsLastSectionKey).toBe("sungrazer-ssh.settings.section");
   });
 });
 

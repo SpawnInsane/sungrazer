@@ -1,7 +1,8 @@
 [package]
-name = "switchyard-ssh"
+name = "sungrazer-ssh"
 version = "0.1.0"
 description = "A desktop SSH workspace for network equipment"
+license = "MPL-2.0"
 edition = "2024"
 
 [build-dependencies]

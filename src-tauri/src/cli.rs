@@ -10,7 +10,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const IDENTIFIER: &str = "com.spawninsane.switchyard-ssh";
+const IDENTIFIER: &str = "dev.sungrazer.ssh";
+/// Identifier used before the namespace moved to sungrazer.dev. A release
+/// candidate shipped under it, so its directory can still hold a device library.
+const LEGACY_IDENTIFIER: &str = "com.spawninsane.sungrazer-ssh";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
@@ -100,12 +103,12 @@ pub fn parse(args: &[String]) -> Result<Option<Command>, String> {
 
 pub fn usage() -> String {
     format!(
-        "Switchyard SSH {}\n\n\
+        "Sungrazer SSH {}\n\n\
          Usage:\n  \
-         switchyard-ssh                           open the desktop app\n  \
-         switchyard-ssh --list-sessions           print saved devices\n  \
-         switchyard-ssh --export FILE [--include PATTERN] [--exclude PATTERN]\n  \
-         switchyard-ssh --import FILE\n\n\
+         sungrazer-ssh                           open the desktop app\n  \
+         sungrazer-ssh --list-sessions           print saved devices\n  \
+         sungrazer-ssh --export FILE [--include PATTERN] [--exclude PATTERN]\n  \
+         sungrazer-ssh --import FILE\n\n\
          Filters match a device name, folder, or folder/name and support * and ?.\n\
          Devices are exported without passwords or local vault references.\n\n\
          Options:\n  \
@@ -117,33 +120,97 @@ pub fn usage() -> String {
 
 /// Platform application-data directory used for `profiles.json`.
 pub fn config_dir() -> Result<PathBuf, String> {
-    if let Some(directory) = std::env::var_os("SWITCHYARD_CONFIG_DIR") {
+    if let Some(directory) = std::env::var_os("SUNGRAZER_SSH_CONFIG_DIR") {
         return Ok(PathBuf::from(directory));
     }
+    let directory = app_data_base()?.join(IDENTIFIER);
+    adopt_legacy_library(&directory);
+    Ok(directory)
+}
+
+/// The per-platform base directory that holds one folder per application.
+fn app_data_base() -> Result<PathBuf, String> {
     #[cfg(windows)]
     {
         std::env::var_os("APPDATA")
-            .map(|base| PathBuf::from(base).join(IDENTIFIER))
+            .map(PathBuf::from)
             .ok_or_else(|| "APPDATA is not set, so the device library cannot be located.".into())
     }
     #[cfg(target_os = "macos")]
     {
         std::env::var_os("HOME")
-            .map(|home| {
-                PathBuf::from(home)
-                    .join("Library/Application Support")
-                    .join(IDENTIFIER)
-            })
+            .map(|home| PathBuf::from(home).join("Library/Application Support"))
             .ok_or_else(|| "HOME is not set, so the device library cannot be located.".into())
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
         std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
-            .map(|base| base.join(IDENTIFIER))
+            .or_else(|| {
+                std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
+            })
             .ok_or_else(|| "HOME is not set, so the device library cannot be located.".into())
     }
+}
+
+/// Take over the device library an earlier release candidate saved under the
+/// pre-sungrazer.dev identifier, once, so an upgrade opens with its devices.
+pub fn adopt_legacy_library(current: &Path) {
+    let Some(base) = current.parent() else {
+        return;
+    };
+    let legacy = base.join(LEGACY_IDENTIFIER);
+    if current.exists() || !legacy.exists() {
+        return;
+    }
+    if std::fs::rename(&legacy, current).is_ok() {
+        return;
+    }
+    // A rename fails across volumes. Stage a complete copy beside the target and
+    // only move it into place once every file has been copied, so a failed copy
+    // never leaves a partial library that the next launch would accept as real.
+    let _ = stage_and_move(&legacy, current);
+}
+
+/// Copy `legacy` into a staging directory, then swap it into `current`.
+fn stage_and_move(legacy: &Path, current: &Path) -> std::io::Result<()> {
+    let base = current
+        .parent()
+        .ok_or_else(|| std::io::Error::other("the library has no parent directory"))?;
+    let name = current
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("library");
+    let staging = base.join(format!(".{name}.adopting"));
+    let _ = std::fs::remove_dir_all(&staging);
+
+    let copied = copy_tree(legacy, &staging);
+    if copied.is_err() {
+        let _ = std::fs::remove_dir_all(&staging);
+        return copied;
+    }
+    if let Err(error) = std::fs::rename(&staging, current) {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(error);
+    }
+    let _ = std::fs::remove_dir_all(legacy);
+    Ok(())
+}
+
+/// Copy a directory tree, subdirectories included. Any failure aborts the copy
+/// so the caller can discard the staging directory.
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_tree(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
 }
 
 fn display(path: &Path) -> String {
@@ -153,7 +220,7 @@ fn display(path: &Path) -> String {
 pub fn execute(command: Command, store: &Profiles) -> Result<String, String> {
     match command {
         Command::Help => Ok(usage()),
-        Command::Version => Ok(format!("Switchyard SSH {}", env!("CARGO_PKG_VERSION"))),
+        Command::Version => Ok(format!("Sungrazer SSH {}", env!("CARGO_PKG_VERSION"))),
         Command::List => {
             let lines = store.summarize()?;
             if lines.is_empty() {
@@ -187,7 +254,7 @@ pub fn run_from_args(args: Vec<String>) -> Option<i32> {
         Ok(Some(command)) => command,
         Ok(None) => return None,
         Err(error) => {
-            eprintln!("switchyard-ssh: {error}\n\n{}", usage());
+            eprintln!("sungrazer-ssh: {error}\n\n{}", usage());
             return Some(2);
         }
     };
@@ -200,7 +267,7 @@ pub fn run_from_args(args: Vec<String>) -> Option<i32> {
     let directory = match config_dir() {
         Ok(directory) => directory,
         Err(error) => {
-            eprintln!("switchyard-ssh: {error}");
+            eprintln!("sungrazer-ssh: {error}");
             return Some(1);
         }
     };
@@ -211,7 +278,7 @@ pub fn run_from_args(args: Vec<String>) -> Option<i32> {
             Some(0)
         }
         Err(error) => {
-            eprintln!("switchyard-ssh: {error}");
+            eprintln!("sungrazer-ssh: {error}");
             Some(1)
         }
     }
@@ -324,5 +391,55 @@ mod tests {
         assert!(store.import_backup(&path).is_err());
         std::fs::write(&path, "not json").unwrap();
         assert!(store.import_backup(&path).is_err());
+    }
+
+    #[test]
+    fn adopts_the_device_library_from_the_previous_identifier() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join(LEGACY_IDENTIFIER);
+        std::fs::create_dir_all(&legacy).unwrap();
+        std::fs::write(legacy.join("profiles.json"), b"[]").unwrap();
+        let current = root.path().join(IDENTIFIER);
+
+        adopt_legacy_library(&current);
+
+        assert!(current.join("profiles.json").exists());
+        assert!(!legacy.exists());
+    }
+
+    #[test]
+    fn leaves_a_current_library_untouched() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join(LEGACY_IDENTIFIER);
+        std::fs::create_dir_all(&legacy).unwrap();
+        std::fs::write(legacy.join("profiles.json"), b"[]").unwrap();
+        let current = root.path().join(IDENTIFIER);
+        std::fs::create_dir_all(&current).unwrap();
+        std::fs::write(current.join("profiles.json"), b"[]").unwrap();
+
+        adopt_legacy_library(&current);
+
+        // The newer library wins; the older directory is left where it is.
+        assert!(current.join("profiles.json").exists());
+        assert!(legacy.exists());
+    }
+
+    #[test]
+    fn stages_a_complete_copy_before_swapping_it_in() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join(LEGACY_IDENTIFIER);
+        std::fs::create_dir_all(legacy.join("nested")).unwrap();
+        std::fs::write(legacy.join("profiles.json"), b"[]").unwrap();
+        std::fs::write(legacy.join("nested").join("credentials.json"), b"[]").unwrap();
+        let current = root.path().join(IDENTIFIER);
+
+        stage_and_move(&legacy, &current).unwrap();
+
+        // Subdirectories come across, the legacy folder is gone, and no staging
+        // directory is left behind for the next launch to trip over.
+        assert!(current.join("profiles.json").exists());
+        assert!(current.join("nested").join("credentials.json").exists());
+        assert!(!legacy.exists());
+        assert!(!root.path().join(format!(".{IDENTIFIER}.adopting")).exists());
     }
 }

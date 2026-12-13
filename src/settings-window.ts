@@ -28,7 +28,7 @@ export interface SettingsEntry {
   items: SettingsItem[];
 }
 
-export const settingsLastSectionKey = "switchyard.settings.section";
+export const settingsLastSectionKey = "sungrazer-ssh.settings.section";
 
 export const settingsSections: SettingsSection[] = [
   {
@@ -118,7 +118,7 @@ export const settingsSections: SettingsSection[] = [
     label: "Import and export",
     group: "Data",
     icon: "transfer",
-    hint: "Move saved devices between Switchyard SSH and other tools.",
+    hint: "Move saved devices between Sungrazer SSH and other tools.",
     terms: ["import", "export", "backup", "csv", "json", "mobaxterm", "putty", "securecrt"],
     items: [
       { anchor: "import-devices", label: "Import devices", terms: ["csv", "json", "securecrt", "mobaxterm", "putty"] },

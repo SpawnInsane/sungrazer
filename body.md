@@ -1,7 +1,10 @@
 # Release notes
 
-- The workspace header now carries a gear button, a Tools menu, and a Find button. The gear opens a Settings window with a scrollable list of sections and a search field pinned at the top of that list; open it with the gear button or Ctrl+,. Sections are Terminal, Connection defaults, Command library, Keyword highlighting, Credential vault, Known hosts, Import and export, and Updates.
-- Tools holds the actions that work on the current workspace: local shells, serial consoles, the command window, the byte inspector, the input composer, session logs, transcripts, and the scratchpad. Find has its own button beside it, and Ctrl+Shift+F still opens the terminal search bar.
-- Settings sections show their controls directly beside the section list instead of opening their own windows. The connection defaults editor uses the same fields as the device editor and keeps its Save and Reset actions visible while you scroll. Editing and confirmation prompts still open over the settings window, so closing one returns you to the section you were in.
-- Disabled buttons, including Find and the tool actions that need an open session, no longer show a busy cursor when hovered.
-- Release notes in the update dialog no longer leave stray HTML comment fragments in the preview.
+- Sungrazer SSH is released under the Mozilla Public License 2.0 instead of the MIT License. You can keep using it at work, modify it, and ship it inside a commercial or closed product; the difference is that changes to Sungrazer SSH's own files have to be published under the same license, so a fork cannot be closed off and resold as a private product.
+- The Sungrazer SSH name and logo are now covered by a trademark policy, so a fork has to use its own name and icon.
+- Contributors now sign a contributor license agreement, which keeps the project able to publish a commercial edition alongside the free one. You keep the copyright to your work.
+- Switchyard SSH is now **Sungrazer SSH**. The installer, window title, repository, and device library folder all carry the new name.
+- The command line is now `sungrazer-ssh`: use `sungrazer-ssh --list-sessions`, `sungrazer-ssh --export`, and `sungrazer-ssh --import`, and set `SUNGRAZER_SSH_CONFIG_DIR` to point the headless commands at another device library.
+- The repository, the installer, and the app window now use the Sungrazer SSH name, so a new install sits beside the old one instead of updating it.
+- The README screenshots are re-shot for Sungrazer SSH: the sidebar header, the Settings window, the session editor with its SSH options, and the status bar security badge all show the current name and layout, captured from a demo device library.
+- Sungrazer SSH now identifies itself as `dev.sungrazer.ssh` under the sungrazer.dev domain instead of a personal namespace. Your device library and saved passwords are carried over from the previous identifier the first time you launch, so nothing has to be re-entered.

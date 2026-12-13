@@ -1,6 +1,6 @@
-# Contributing to Switchyard SSH
+# Contributing to Sungrazer SSH
 
-Thanks for helping improve Switchyard SSH. Bug reports, reproduction steps, and
+Thanks for helping improve Sungrazer SSH. Bug reports, reproduction steps, and
 focused pull requests are welcome. This guide covers the workflow the project
 uses; see the [README](README.md) for installation and usage.
 
@@ -91,7 +91,7 @@ major version; describe the change to the maintainer in the pull request instead
 
 ## Security expectations
 
-Switchyard SSH connects to real network equipment with real credentials, so
+Sungrazer SSH connects to real network equipment with real credentials, so
 changes are reviewed against the same rules as the
 [security policy](SECURITY.md). In particular:
 
@@ -112,5 +112,10 @@ changes are reviewed against the same rules as the
 
 ## License
 
-By contributing, you agree that your contributions are licensed under the
-[MIT License](LICENSE.md).
+Sungrazer SSH is released under the [Mozilla Public License 2.0](LICENSE.md).
+
+By contributing, you also agree to the [Contributor License Agreement](CLA.md).
+It keeps the project able to offer Sungrazer SSH under other terms — a
+commercial edition, or an exception for a dependency that is licensed
+incompatibly — without having to track down every past contributor. You keep
+the copyright to your work and still publish it under the MPL.

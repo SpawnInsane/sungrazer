@@ -11,7 +11,10 @@ use tempfile::NamedTempFile;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-const SERVICE: &str = "com.spawninsane.switchyard-ssh.vault";
+const SERVICE: &str = "dev.sungrazer.ssh.vault";
+/// Service used by the release candidate built before the namespace moved.
+/// Entries stored here are adopted the first time they are read.
+const LEGACY_SERVICE: &str = "com.spawninsane.sungrazer-ssh.vault";
 
 /// Where a saved login belongs: the shared vault, or the settings-export
 /// session that carried it.
@@ -118,7 +121,7 @@ impl Vault {
             .into_iter()
             .find(|entry| entry.id == id)
             .ok_or("This saved login is missing. Edit the device or reconnect manually.")?;
-        let password = get_password(&key(item.id)?)?;
+        let password = read_password(item.id)?;
         Ok((item.username, password))
     }
 
@@ -177,6 +180,7 @@ impl Vault {
         } else {
             entries.push(item.clone());
         }
+        let stored_password = password.is_some();
         if let Some(password) = password {
             let entry = key(item.id)?;
             let previous = match entry.get_password() {
@@ -200,6 +204,9 @@ impl Vault {
         } else {
             self.write(&entries)?;
         }
+        if stored_password {
+            forget_legacy_if_current_readable(item.id);
+        }
         Ok(entries)
     }
 
@@ -222,6 +229,7 @@ impl Vault {
             })?;
             return Err(error);
         }
+        delete_legacy(id);
         Ok(entries)
     }
 
@@ -250,6 +258,7 @@ impl Vault {
                 })?;
                 return Err(error);
             }
+            delete_legacy(entry.id);
         }
         Ok(())
     }
@@ -366,10 +375,73 @@ fn key(id: Uuid) -> Result<keyring::Entry, String> {
     keyring::Entry::new(SERVICE, &id.to_string()).map_err(keyring_error)
 }
 
+fn legacy_key(id: Uuid) -> Result<keyring::Entry, String> {
+    keyring::Entry::new(LEGACY_SERVICE, &id.to_string()).map_err(keyring_error)
+}
+
 fn get_password(entry: &keyring::Entry) -> Result<Zeroizing<String>, String> {
     let password = Zeroizing::new(entry.get_password().map_err(keyring_error)?);
     validate_password(&password)?;
     Ok(password)
+}
+
+/// Read a login's password, moving one still stored under the previous service
+/// name into the current one so an upgrade keeps its saved logins.
+fn read_password(id: Uuid) -> Result<Zeroizing<String>, String> {
+    let entry = key(id)?;
+    match entry.get_password() {
+        Ok(password) => {
+            let password = Zeroizing::new(password);
+            validate_password(&password)?;
+            Ok(password)
+        }
+        Err(keyring::Error::NoEntry) => {
+            let legacy = legacy_key(id)?;
+            let password = match legacy.get_password() {
+                Ok(password) => Zeroizing::new(password),
+                Err(keyring::Error::NoEntry) => {
+                    return Err(
+                        "The operating system no longer has this password. Update the saved login."
+                            .into(),
+                    );
+                }
+                Err(error) => return Err(keyring_error(error)),
+            };
+            validate_password(&password)?;
+            // Adopt the entry, but keep the previous copy until the new one can
+            // be read back: some backends accept a write they never serve.
+            let adopted = entry.set_password(password.as_str()).is_ok()
+                && get_password(&entry)
+                    .map(|stored| stored.as_str() == password.as_str())
+                    .unwrap_or(false);
+            if adopted {
+                let _ = legacy.delete_credential();
+            }
+            Ok(password)
+        }
+        Err(error) => Err(keyring_error(error)),
+    }
+}
+
+/// Drop the previous-service copy once this one can be read back. A save that
+/// did not take must not cost the only copy of the password.
+fn forget_legacy_if_current_readable(id: Uuid) {
+    let Ok(current) = key(id) else {
+        return;
+    };
+    if get_password(&current).is_err() {
+        return;
+    }
+    if let Ok(legacy) = legacy_key(id) {
+        let _ = legacy.delete_credential();
+    }
+}
+
+/// Drop the previous-service copy when the login itself is being removed.
+fn delete_legacy(id: Uuid) {
+    if let Ok(legacy) = legacy_key(id) {
+        let _ = legacy.delete_credential();
+    }
 }
 
 fn delete_password(entry: &keyring::Entry) -> Result<(), String> {
@@ -758,5 +830,40 @@ mod tests {
         assert!(validate_password("first\nsecond").is_err());
         assert!(validate_password("a\0b").is_err());
         assert!(validate_password(&"a".repeat(1024)).is_err());
+    }
+
+    #[test]
+    fn adopts_a_password_saved_under_the_previous_service() {
+        let id = Uuid::new_v4();
+        let legacy = legacy_key(id).unwrap();
+        let _ = legacy.delete_credential();
+        let _ = key(id).unwrap().delete_credential();
+        legacy.set_password("legacy-secret").unwrap();
+
+        assert_eq!(read_password(id).unwrap().as_str(), "legacy-secret");
+
+        // Moved to the current service, and the previous copy is gone.
+        assert_eq!(
+            get_password(&key(id).unwrap()).unwrap().as_str(),
+            "legacy-secret"
+        );
+        assert!(matches!(legacy.get_password(), Err(keyring::Error::NoEntry)));
+
+        let _ = key(id).unwrap().delete_credential();
+    }
+
+    #[test]
+    fn keeps_the_previous_copy_when_the_current_entry_is_unreadable() {
+        let id = Uuid::new_v4();
+        let legacy = legacy_key(id).unwrap();
+        let _ = legacy.delete_credential();
+        let _ = key(id).unwrap().delete_credential();
+        legacy.set_password("keep-me").unwrap();
+
+        // Nothing was written under the current service, so the only copy stays.
+        forget_legacy_if_current_readable(id);
+
+        assert_eq!(legacy.get_password().unwrap(), "keep-me");
+        let _ = legacy.delete_credential();
     }
 }

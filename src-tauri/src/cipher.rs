@@ -1,6 +1,6 @@
 //! Reads the negotiated algorithms out of OpenSSH's own debug log.
 //!
-//! Switchyard runs the system `ssh`/`sftp` client, so the cipher a session
+//! Sungrazer SSH runs the system `ssh`/`sftp` client, so the cipher a session
 //! actually uses is decided by OpenSSH, not by the app. The client writes the
 //! outcome of the key exchange to its debug log (`-v -E <file>`); this module
 //! turns the relevant lines into one small struct for the status bar.
