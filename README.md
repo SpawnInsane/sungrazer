@@ -23,6 +23,8 @@ sessions at once, and keep credentials in the operating system credential store
 instead of in a spreadsheet. SSH and SFTP use the system OpenSSH client. The
 backend is Rust with Tauri 2 and the terminal front end is xterm.js.
 
+<p align="center"><img src="docs/media/hero.png" alt="Switchyard SSH workspace: a device library on the left, a live SSH session to a Unraid server on the right, and the session security badge in the status bar" width="900"></p>
+
 ## Contents
 
 - [Quick start](#quick-start)
@@ -56,6 +58,12 @@ backend is Rust with Tauri 2 and the terminal front end is xterm.js.
 
 Saving a password needs an unlocked credential store; see
 [Credentials](#credentials).
+
+### Finding everything else
+
+The **Tools** menu holds the windows described below: local shells, serial consoles, the command library, the credential vault, keyword highlighting, session logs, known hosts, import and export, terminal settings, connection defaults, and update checks.
+
+<p align="center"><img src="docs/media/tools-menu.png" alt="The Tools menu listing local shell, serial console, command window, command library, credential vault, keyword highlighting, logging, known hosts, import and export, terminal settings, connection defaults and update checks" width="880"></p>
 
 ### Build from source
 
@@ -105,6 +113,8 @@ platform requirements.
   each has its own section below.
 
 ## Device library
+
+<p align="center"><img src="docs/media/device-library.png" alt="The device manager showing nested folders of saved devices" width="880"></p>
 
 - **Add device** saves a named connection. Type a folder path such as
   `Lab / Switches`, or create the folder from the sidebar first.
@@ -202,6 +212,8 @@ the selected profiles and omits usernames, key paths, and jump hosts by default.
 
 ## Connection defaults
 
+<p align="center"><img src="docs/media/connection-defaults.png" alt="The connection defaults dialog with prefilled SSH options and terminal preferences" width="880"></p>
+
 **Tools → Connection defaults** prefills SSH options and terminal preferences in
 Quick connect and new profiles. Leave **Username** and **Port** blank to use
 OpenSSH configuration or the client defaults.
@@ -222,6 +234,8 @@ Verify unknown host fingerprints against a trusted source before accepting them
 in the terminal.
 
 ## Sessions and workspaces
+
+<p align="center"><img src="docs/media/active-sessions.png" alt="The active sessions dialog listing open sessions with disconnect and reconnect actions" width="880"></p>
 
 - Right-click a tab to clone, disconnect, reconnect, rename, save, or edit the
   session. Right-click terminal output to copy, review a clipboard paste, find
@@ -248,6 +262,8 @@ in the terminal.
 
 ## Terminal security badge
 
+<p align="center"><img src="docs/media/pq-badge.png" alt="The status bar showing SSH session open, the negotiated SHA2-256 key exchange, and the teal PQ Safe badge" width="820"></p>
+
 The status bar shows how the session you are viewing is protected.
 
 - For SSH and SFTP the badge names the SHA algorithm the connection uses: the
@@ -262,6 +278,8 @@ The status bar shows how the session you are viewing is protected.
   those transports have no encryption at all.
 
 ## Command library and button bar
+
+<p align="center"><img src="docs/media/command-library.png" alt="The command library with reusable commands organised into folders" width="880"></p>
 
 - **Tools → Command library** organizes reusable commands into folders and
   supports JSON backup and import. Right-click a saved command to review, edit,
@@ -281,6 +299,10 @@ The status bar shows how the session you are viewing is protected.
   an earlier run is cleared the next time you print.
 
 ## Keyword highlighting and known hosts
+
+<p align="center"><img src="docs/media/keyword-highlighting.png" alt="The keyword highlighting dialog with named keyword sets and colour, style and regular-expression rules" width="880"></p>
+
+<p align="center"><img src="docs/media/known-hosts.png" alt="The known hosts dialog listing host keys with their key type and SHA-256 fingerprint, with IP addresses blurred" width="880"></p>
 
 - **Tools → Keyword highlighting** keeps named keyword sets. Enabled sets colour
   matched text in every open terminal. Each rule can set a colour, bold, reverse
@@ -346,6 +368,8 @@ current OpenSSH no longer supports DSA.
 
 ## Post-quantum key exchange
 
+<p align="center"><img src="docs/media/ssh-key-exchange.png" alt="The device editor with SSH options expanded and the key exchange set to Post-quantum preferred" width="880"></p>
+
 The OpenSSH client on this computer decides which key exchange a session can
 use. OpenSSH 9.9 and newer prefer `mlkem768x25519-sha256`, a hybrid that combines
 ML-KEM-768 with X25519, whenever the device supports it too.
@@ -370,6 +394,8 @@ protects recorded traffic from later decryption, while the host key algorithm
 says how the device proved its identity.
 
 ## Updates
+
+<p align="center"><img src="docs/media/updates.png" alt="The updates dialog showing the installed version and the release channel options" width="880"></p>
 
 The status bar shows the installed version in the bottom-right corner. Select
 it, or use **Tools → Check for updates**, to ask GitHub for the newest published
