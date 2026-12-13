@@ -1204,7 +1204,7 @@ function showSessionMenu(event: MouseEvent | KeyboardEvent, anchor: HTMLElement,
     [
       { label: "Saved commands…", disabled: session.state !== "open", run: () => {
         assertSessionReady(session);
-        commandLibrary.open(commandTarget(session));
+        openCommandLibrary(commandTarget(session));
       } },
       { label: "Save transcript…", run: () => session.removed ? undefined : saveText("transcript", getTranscript(session.terminal)) },
       { label: "Close tab", run: () => removeSession(session) },
@@ -1239,7 +1239,7 @@ function showTerminalMenu(event: MouseEvent | KeyboardEvent, anchor: HTMLElement
       } },
       { label: "Saved commands…", disabled: session.state !== "open", run: () => {
         assertSessionReady(session);
-        commandLibrary.open(commandTarget(session));
+        openCommandLibrary(commandTarget(session));
       } },
     ],
   ], (error) => message(errorMessage(error)));
@@ -1965,14 +1965,24 @@ const settingsHandle = bindSettingsWindow({
   empty: element("settings-no-results"),
   versionLabel: element("settings-version"),
   version: versionInfo.version,
-  onOpen: (sectionId) => {
+  onShow: (sectionId) => {
     refreshTerminalSettings();
     if (sectionId === "updates") void checkForUpdates(false);
+    else if (sectionId === "commands") commandLibrary.open();
+    else if (sectionId === "keywords") keywordEditor.open();
+    else if (sectionId === "vault") credentialVault.open();
+    else if (sectionId === "known-hosts") knownHosts.open();
   },
 });
 
 function openSettings(sectionId?: string): void {
   settingsHandle.open(sectionId);
+}
+
+/** Open the command library section, optionally for a specific session. */
+function openCommandLibrary(target?: CommandTarget | null): void {
+  openSettings("commands");
+  commandLibrary.open(target ?? undefined);
 }
 
 const notesText = element<HTMLTextAreaElement>("notes-text");
@@ -2166,8 +2176,8 @@ const commandLibrary = bindCommandLibrary(() => {
 bindContextMenuControls();
 bindSidebarLayout();
 bindButtonBar({ send: sendToScope });
-bindKeywordEditor();
-bindKnownHosts();
+const keywordEditor = bindKeywordEditor();
+const knownHosts = bindKnownHosts();
 element("print-transcript").addEventListener("click", () => {
   if (!active) return;
   void desktop.printTranscript(getTranscript(active.terminal))

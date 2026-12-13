@@ -70,11 +70,11 @@ describe("Settings registry integrity", () => {
     }
   });
 
-  it("registry still exposes older element ids as anchors", () => {
+  it("registry anchors the controls the library panes moved inline", () => {
     const olderIds = [
       "local-shell","serial-console","command-window","terminal-find","terminal-hex","compose-terminal",
-      "command-library","credential-vault","keywords-tool","session-logging","export-transcript","print-transcript",
-      "known-hosts","import-devices","export-devices","connection-defaults","open-notes","terminal-theme","terminal-font-size",
+      "saved-commands","vault-entries","keyword-sets","known-hosts-list","session-logging","export-transcript","print-transcript",
+      "import-devices","export-devices","connection-defaults","open-notes","terminal-theme","terminal-font-size",
       "terminal-scrollback","reopen-devices","update-check","update-auto","update-prereleases"
     ];
     const allAnchors = new Set<string>();

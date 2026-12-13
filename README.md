@@ -281,7 +281,7 @@ The status bar shows how the session you are viewing is protected.
 
 ## Command library and button bar
 
-<p align="center"><img src="docs/media/command-library.png" alt="The command library with reusable commands organised into folders" width="780"></p>
+<p align="center"><img src="docs/media/command-library.png" alt="The Command library settings pane, with reusable commands organised into folders and Review, Edit and Remove actions on each row" width="667"></p>
 
 - **Settings → Command library** organizes reusable commands into folders and
   supports JSON backup and import. Right-click a saved command to review, edit,
@@ -302,9 +302,9 @@ The status bar shows how the session you are viewing is protected.
 
 ## Keyword highlighting and known hosts
 
-<p align="center"><img src="docs/media/keyword-highlighting.png" alt="The keyword highlighting dialog with named keyword sets and colour, style and regular-expression rules" width="720"></p>
+<p align="center"><img src="docs/media/keyword-highlighting.png" alt="The Keyword highlighting settings pane, listing named keyword sets above the editor for colours, styles and regular expressions" width="667"></p>
 
-<p align="center"><img src="docs/media/known-hosts.png" alt="The known hosts dialog listing host keys with their key type and SHA-256 fingerprint, with IP addresses blurred" width="780"></p>
+<p align="center"><img src="docs/media/known-hosts.png" alt="The Known hosts settings pane listing host keys with their key type and SHA-256 fingerprint, each with a Remove action" width="667"></p>
 
 - **Settings → Keyword highlighting** keeps named keyword sets. Enabled sets
   colour matched text in every open terminal. Each rule can set a colour, bold,
@@ -398,7 +398,7 @@ says how the device proved its identity.
 
 ## Updates
 
-<p align="center"><img src="docs/media/updates.png" alt="The updates dialog showing the installed version and the release channel options" width="720"></p>
+<p align="center"><img src="docs/media/updates.png" alt="The Updates settings pane, showing the installed version, a Check now button, the startup and pre-release options, and the release and install actions" width="667"></p>
 
 The status bar shows the installed version in the bottom-right corner. Select
 it, or use **Settings → Updates** and select **Check now**, to ask GitHub for
@@ -409,7 +409,7 @@ version when a newer release exists.
   `https://api.github.com/repos/SpawnInsane/switchyard-ssh/releases`. Nothing
   else is sent, and only release metadata is read.
 - **Check for updates when Switchyard SSH starts** is on by default. Turn it off
-  in the updates dialog to check only on demand.
+  in the Updates section to check only on demand.
 - **Include pre-release and release-candidate versions** opts into `vX.Y.Z-rc.N`
   builds. Leave it off to follow stable releases only.
 - **Install update** downloads the signed installer for your platform, verifies

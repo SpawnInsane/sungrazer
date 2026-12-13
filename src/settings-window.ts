@@ -93,7 +93,13 @@ export const settingsSections: SettingsSection[] = [
     icon: "list",
     hint: "Reusable commands, grouped into folders and shared between sessions.",
     terms: ["commands", "snippets", "library", "import", "export"],
-    items: [{ anchor: "command-library", label: "Open command library", terms: ["snippets", "saved commands"] }],
+    items: [
+      { anchor: "saved-commands", label: "Saved commands", terms: ["snippets", "folders"] },
+      { anchor: "command-filter", label: "Find a saved command", terms: ["search", "filter"] },
+      { anchor: "new-command", label: "New command", terms: ["add", "create"] },
+      { anchor: "import-commands", label: "Import commands", terms: ["json", "backup"] },
+      { anchor: "export-commands", label: "Export commands", terms: ["json", "backup", "save"] },
+    ],
   },
   {
     id: "keywords",
@@ -102,7 +108,11 @@ export const settingsSections: SettingsSection[] = [
     icon: "edit",
     hint: "Named keyword sets that colour terminal output.",
     terms: ["highlight", "colour", "color", "regex", "keywords", "ini"],
-    items: [{ anchor: "keywords-tool", label: "Open keyword sets", terms: ["rules", "import ini"] }],
+    items: [
+      { anchor: "keyword-sets", label: "Keyword sets", terms: ["rules", "sets"] },
+      { anchor: "keyword-name", label: "Add a keyword set", terms: ["new", "name"] },
+      { anchor: "keyword-import", label: "Import .ini file", terms: ["securecrt", "import"] },
+    ],
   },
   {
     id: "vault",
@@ -111,7 +121,11 @@ export const settingsSections: SettingsSection[] = [
     icon: "lock",
     hint: "Saved logins used by devices and Express connect.",
     terms: ["password", "login", "credentials", "secrets", "vault"],
-    items: [{ anchor: "credential-vault", label: "Open credential vault", terms: ["passwords", "logins"] }],
+    items: [
+      { anchor: "vault-entries", label: "Saved logins", terms: ["passwords", "credentials"] },
+      { anchor: "vault-search", label: "Find a saved login", terms: ["search", "filter"] },
+      { anchor: "new-credential", label: "New login", terms: ["add", "password"] },
+    ],
   },
   {
     id: "known-hosts",
@@ -120,7 +134,11 @@ export const settingsSections: SettingsSection[] = [
     icon: "lock",
     hint: "Review and remove entries from the OpenSSH known_hosts file.",
     terms: ["host key", "fingerprint", "known_hosts", "ssh", "trust"],
-    items: [{ anchor: "known-hosts", label: "Manage known hosts", terms: ["host keys", "fingerprints"] }],
+    items: [
+      { anchor: "known-hosts-list", label: "Host entries", terms: ["keys", "fingerprints"] },
+      { anchor: "known-hosts-search", label: "Filter hosts", terms: ["search"] },
+      { anchor: "known-hosts-refresh", label: "Refresh host list", terms: ["reload"] },
+    ],
   },
   {
     id: "transfer",
@@ -192,8 +210,8 @@ export interface SettingsWindowOptions {
   empty: HTMLElement;
   versionLabel?: HTMLElement | null;
   version?: string;
-  /** Called before the dialog opens, so panes can refresh their values. */
-  onOpen?: (sectionId: string) => void;
+  /** Called when a section is shown, so its pane can refresh its values. */
+  onShow?: (sectionId: string) => void;
   storage?: Pick<Storage, "getItem" | "setItem">;
 }
 
@@ -235,9 +253,11 @@ export function bindSettingsWindow(options: SettingsWindowOptions): SettingsWind
   function show(id: string): void {
     const section = settingsSection(id);
     if (!section || !paneFor(id)) return;
+    const changed = id !== current;
     current = id;
     storage.setItem(settingsLastSectionKey, id);
     paintPanes();
+    if (changed) options.onShow?.(id);
   }
 
   function flash(anchor: string): void {
@@ -378,7 +398,7 @@ export function bindSettingsWindow(options: SettingsWindowOptions): SettingsWind
       search.value = "";
       render();
       show(sectionId ?? (storage.getItem(settingsLastSectionKey) ?? current));
-      options.onOpen?.(current);
+      options.onShow?.(current);
       if (!dialog.open) dialog.showModal();
       search.focus();
     },

@@ -265,19 +265,6 @@
         </footer>
       </form>
     </dialog>
-    <dialog id="vault-dialog" aria-labelledby="vault-title">
-      <header class="dialog-header"><h2 id="vault-title">Credential vault</h2>
-        <button type="button" class="icon-button" data-dismiss="vault-dialog" aria-label="Close credential vault" data-icon="close"></button>
-      </header>
-      <div class="dialog-fields">
-        <div class="inline-controls"><input id="vault-search" type="search" aria-label="Filter saved logins" placeholder="Find a saved login">
-          <button type="button" id="new-credential" class="button secondary">New login</button>
-        </div>
-        <div id="vault-entries"></div>
-        <p class="hint">Logins imported with a session stay with that session and are not listed here.</p>
-        <p id="vault-status" role="status"></p>
-      </div>
-    </dialog>
     <dialog id="credential-editor" aria-labelledby="credential-editor-title">
       <form id="credential-form">
         <header class="dialog-header"><h2 id="credential-editor-title">New login</h2></header>
@@ -545,12 +532,18 @@
                 <h3 id="settings-pane-commands-title">Command library</h3>
                 <p class="settings-pane-hint">Reusable commands, grouped into folders and shared between sessions.</p>
               </header>
-              <div class="settings-pane-body">
-                <button type="button" class="settings-launch" id="command-library">
-                  <span class="settings-launch-label">Open command library</span>
-                  <span class="settings-launch-hint">Create, edit, import, and export saved commands.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
+              <div class="settings-pane-body settings-pane-fill">
+                <div class="inline-controls">
+                  <input id="command-filter" type="search" aria-label="Find saved commands" placeholder="Find by name or folder">
+                  <button type="button" class="button secondary" id="new-command">New command</button>
+                </div>
+                <div id="saved-commands" class="settings-scroll"></div>
+                <p id="command-library-status" role="status"></p>
+                <div class="inline-controls">
+                  <input id="command-import-file" type="file" accept=".json,application/json" hidden>
+                  <button type="button" class="button small secondary" id="import-commands">Import commands</button>
+                  <button type="button" class="button small secondary" id="export-commands">Export commands</button>
+                </div>
                 <p class="settings-note">Saved commands are stored on this device. Passwords belong in the terminal prompt, not in a command.</p>
               </div>
             </section>
@@ -560,11 +553,24 @@
                 <p class="settings-pane-hint">Named keyword sets that colour matching terminal output.</p>
               </header>
               <div class="settings-pane-body">
-                <button type="button" class="settings-launch" id="keywords-tool">
-                  <span class="settings-launch-label">Open keyword sets</span>
-                  <span class="settings-launch-hint">Add, enable, and import keyword sets, including SecureCRT-style INI files.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
+                <div id="keyword-sets"></div>
+                <p id="keyword-import-status" class="library-message" role="status"></p>
+                <form id="keyword-form" class="dialog-fields settings-form">
+                  <h3 id="keyword-editor-title">Add keyword set</h3>
+                  <div class="field-row">
+                    <label>Name<input id="keyword-name" maxlength="60" required autocomplete="off"></label>
+                    <label class="checkbox-line"><input type="checkbox" id="keyword-enabled" checked> Enabled</label>
+                  </div>
+                  <label>Keywords<textarea id="keyword-rules" rows="6" placeholder="CPU load | #ff6b6b | bold&#10;ERROR | #ffcc00" spellcheck="false"></textarea></label>
+                  <p>One keyword per line: <code>text | #rrggbb | bold | case | regex</code>. Colour and flags are optional; <code>regex</code> treats the text as a regular expression.</p>
+                  <p class="form-error" id="keyword-error" role="alert" hidden></p>
+                  <div class="inline-controls">
+                    <button type="button" class="button small secondary" id="keyword-import">Import .ini file</button>
+                    <input id="keyword-import-file" type="file" accept=".ini,text/plain" multiple hidden>
+                    <button type="button" class="button small secondary" id="keyword-reset">New set</button>
+                    <button type="submit" class="button primary small">Save set</button>
+                  </div>
+                </form>
               </div>
             </section>
             <section class="settings-pane" id="settings-pane-vault" data-settings-pane="vault" aria-labelledby="settings-pane-vault-title">
@@ -572,12 +578,14 @@
                 <h3 id="settings-pane-vault-title">Credential vault</h3>
                 <p class="settings-pane-hint">Saved logins used by devices and Express connect.</p>
               </header>
-              <div class="settings-pane-body">
-                <button type="button" class="settings-launch" id="credential-vault">
-                  <span class="settings-launch-label">Open credential vault</span>
-                  <span class="settings-launch-hint">Add, review, and remove saved logins. Logins imported with a session stay with that session and are not listed here.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
+              <div class="settings-pane-body settings-pane-fill">
+                <div class="inline-controls">
+                  <input id="vault-search" type="search" aria-label="Filter saved logins" placeholder="Find a saved login">
+                  <button type="button" id="new-credential" class="button secondary">New login</button>
+                </div>
+                <div id="vault-entries" class="settings-scroll"></div>
+                <p id="vault-status" role="status"></p>
+                <p class="settings-note">Logins imported with a session stay with that session and are not listed here. Passwords live in the operating system credential store.</p>
               </div>
             </section>
             <section class="settings-pane" id="settings-pane-known-hosts" data-settings-pane="known-hosts" aria-labelledby="settings-pane-known-hosts-title">
@@ -585,12 +593,14 @@
                 <h3 id="settings-pane-known-hosts-title">Known hosts</h3>
                 <p class="settings-pane-hint">Review and remove entries from the OpenSSH known_hosts file.</p>
               </header>
-              <div class="settings-pane-body">
-                <button type="button" class="settings-launch" id="known-hosts">
-                  <span class="settings-launch-label">Manage known hosts</span>
-                  <span class="settings-launch-hint">Filter by host, key type, or fingerprint. Removing an entry leaves a comment so the change stays auditable.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
+              <div class="settings-pane-body settings-pane-fill">
+                <div class="inline-controls">
+                  <input id="known-hosts-search" type="search" aria-label="Filter known hosts" placeholder="Filter by host, key type, or fingerprint">
+                  <button type="button" class="button small secondary" id="known-hosts-refresh">Refresh</button>
+                </div>
+                <div id="known-hosts-list" class="known-hosts-list settings-scroll"></div>
+                <p id="known-hosts-status" role="status"></p>
+                <p class="settings-note">Entries come from <code>~/.ssh/known_hosts</code>. Removing one leaves a comment so the change stays auditable.</p>
               </div>
             </section>
             <section class="settings-pane" id="settings-pane-transfer" data-settings-pane="transfer" aria-labelledby="settings-pane-transfer-title">
@@ -710,23 +720,6 @@
         </div></footer>
       </form>
     </dialog>
-    <dialog id="commands-dialog" aria-labelledby="commands-title">
-      <header class="dialog-header"><h2 id="commands-title">Command library</h2>
-        <button type="button" class="icon-button" data-dismiss="commands-dialog" aria-label="Close command library" data-icon="close"></button>
-      </header>
-      <div class="dialog-fields">
-        <div class="inline-controls"><input id="command-filter" type="search" aria-label="Find saved commands" placeholder="Find by name or folder">
-          <button type="button" class="button secondary" id="new-command">New command</button>
-        </div>
-        <div id="saved-commands"></div>
-        <p id="command-library-status" role="status"></p>
-      </div>
-      <footer class="dialog-footer"><div class="dialog-actions">
-        <input id="command-import-file" type="file" accept=".json,application/json" hidden>
-        <button type="button" class="button secondary" id="import-commands">Import commands</button>
-        <button type="button" class="button secondary" id="export-commands">Export commands</button>
-      </div></footer>
-    </dialog>
     <dialog id="command-editor" aria-labelledby="command-editor-title">
       <form id="command-form">
         <header class="dialog-header"><h2 id="command-editor-title">New command</h2></header>
@@ -800,32 +793,6 @@
         <button type="button" class="button primary" data-dismiss="log-dialog">Done</button>
       </div></footer>
     </dialog>
-    <dialog id="keywords-dialog" aria-labelledby="keywords-title">
-      <header class="dialog-header">
-        <h2 id="keywords-title">Keyword highlighting</h2>
-        <button type="button" class="icon-button" data-dismiss="keywords-dialog" aria-label="Close keyword highlighting" data-icon="close"></button>
-      </header>
-      <div class="dialog-fields">
-        <div id="keyword-sets"></div>
-        <p id="keyword-import-status" class="library-message" role="status"></p>
-        <form id="keyword-form" class="dialog-fields">
-          <h3 id="keyword-editor-title">Add keyword set</h3>
-          <div class="field-row">
-            <label>Name<input id="keyword-name" maxlength="60" required autocomplete="off"></label>
-            <label class="checkbox-line"><input type="checkbox" id="keyword-enabled" checked> Enabled</label>
-          </div>
-          <label>Keywords<textarea id="keyword-rules" rows="6" placeholder="CPU load | #ff6b6b | bold&#10;ERROR | #ffcc00" spellcheck="false"></textarea></label>
-          <p>One keyword per line: <code>text | #rrggbb | bold | case | regex</code>. Colour and flags are optional; <code>regex</code> treats the text as a regular expression.</p>
-          <p class="form-error" id="keyword-error" role="alert" hidden></p>
-          <div class="inline-controls">
-            <button type="button" class="button small secondary" id="keyword-import">Import .ini file</button>
-            <input id="keyword-import-file" type="file" accept=".ini,text/plain" multiple hidden>
-            <button type="button" class="button small secondary" id="keyword-reset">New set</button>
-            <button type="submit" class="button primary small">Save set</button>
-          </div>
-        </form>
-      </div>
-    </dialog>
     <dialog id="button-editor" aria-labelledby="button-editor-title">
       <header class="dialog-header">
         <h2 id="button-editor-title">Button bar</h2>
@@ -848,21 +815,6 @@
             <button type="submit" class="button primary small">Save button</button>
           </div>
         </form>
-      </div>
-    </dialog>
-    <dialog id="known-hosts-dialog" aria-labelledby="known-hosts-title">
-      <header class="dialog-header">
-        <h2 id="known-hosts-title">Known hosts</h2>
-        <button type="button" class="icon-button" data-dismiss="known-hosts-dialog" aria-label="Close known hosts" data-icon="close"></button>
-      </header>
-      <div class="dialog-fields">
-        <div class="inline-controls">
-          <input id="known-hosts-search" type="search" aria-label="Filter known hosts" placeholder="Filter by host, key type, or fingerprint">
-          <button type="button" class="button small secondary" id="known-hosts-refresh">Refresh</button>
-        </div>
-        <div id="known-hosts-list" class="known-hosts-list"></div>
-        <p id="known-hosts-status" role="status"></p>
-        <p class="hint">Entries come from <code>~/.ssh/known_hosts</code>. Removing one leaves a comment so the change stays auditable.</p>
       </div>
     </dialog>
     <dialog id="remove-dialog" aria-labelledby="remove-title">

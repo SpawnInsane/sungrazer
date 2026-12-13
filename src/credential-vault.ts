@@ -27,7 +27,6 @@ export function pickerLogins(
 
 export function bindCredentialVault() {
   const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const vault = get<HTMLDialogElement>("vault-dialog");
   const editor = get<HTMLDialogElement>("credential-editor");
   const removal = get<HTMLDialogElement>("remove-credential");
   const form = get<HTMLFormElement>("credential-form");
@@ -119,13 +118,12 @@ export function bindCredentialVault() {
     name.focus();
   }
 
-  get("credential-vault").addEventListener("click", () => {
+  /** Render the vault into its settings pane and reload the system store. */
+  function open() {
     search.value = "";
     status.textContent = "";
     create.disabled = !isDesktop();
     render();
-    vault.showModal();
-    search.focus();
     if (!isDesktop()) {
       status.textContent = "Open the desktop app to use the system credential store.";
       return;
@@ -133,7 +131,7 @@ export function bindCredentialVault() {
     void refresh().then(render).catch((reason: unknown) => {
       status.textContent = reason instanceof Error ? reason.message : String(reason);
     });
-  });
+  }
   search.addEventListener("input", render);
   create.addEventListener("click", () => showEditor());
   get("cancel-credential").addEventListener("click", () => {
@@ -188,6 +186,7 @@ export function bindCredentialVault() {
   });
 
   return {
+    open,
     showForDevice(id: string | null) {
       fillPicker(id);
       void refresh().catch(() => {});
