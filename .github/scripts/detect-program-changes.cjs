@@ -1,11 +1,17 @@
-// Decides whether a merge changed the shipped program or only documentation and
-// repository bookkeeping, so the release workflows can skip the installer
-// builds (and the release that needs them) for a merge that cannot change the
-// app.
+// Decides whether the branch carries program changes that no published release
+// includes yet, so the release workflows can skip the installer builds (and the
+// release that needs them) for a release that would carry nothing but
+// documentation and repository bookkeeping.
 //
-// Run in a release workflow against the merge commit's incoming changes:
-//   git diff --name-only "${GITHUB_SHA}^1" "${GITHUB_SHA}" > "$RUNNER_TEMP/changed-paths.txt"
+// Run in a release workflow from the commit being released, against the release
+// it is compared with (the version calculation's previous_tag):
+//   git diff --name-only "$BASE_TAG" HEAD > "$RUNNER_TEMP/changed-paths.txt"
 //   node .github/scripts/detect-program-changes.cjs "$RUNNER_TEMP/changed-paths.txt"
+//
+// Comparing against the release tag instead of the merge's own parent is what
+// keeps an unreleased program change from being lost: a candidate whose build
+// failed, or one skipped while a release pull request was open, still shows up
+// here after a documentation-only merge lands on top of it.
 //
 // Writes program_changed=true|false to $GITHUB_OUTPUT. The classifier fails
 // closed: a missing or empty change list stops the step, and any path it does
@@ -15,6 +21,11 @@ const { appendFileSync, existsSync, readFileSync } = require("node:fs");
 
 // Whole trees whose only job is documentation or repository maintenance.
 const NON_PROGRAM_PREFIXES = [".github/", "docs/", ".vscode/", ".devcontainer/"];
+
+// Source trees are program even when the file is prose: a markdown file under
+// src-tauri can be pulled into the binary with include_str! or bundled as a
+// resource.
+const PROGRAM_PREFIXES = ["src/", "src-tauri/"];
 
 // Root-level repository files that never reach the app bundle.
 const NON_PROGRAM_FILES = new Set([
@@ -29,9 +40,15 @@ const NON_PROGRAM_FILES = new Set([
 // Licence and contributor paperwork, with or without an extension.
 const NON_PROGRAM_NAME = /^(?:LICEN[CS]E|COPYING|NOTICE|AUTHORS|CONTRIBUTORS|FUNDING)(?:\.[^/]*)?$/i;
 
-// Requesting a major version is bookkeeping, but the file exists only to change
-// what the next release is called, so it must still cut a release.
-const ALWAYS_PROGRAM = new Set([".github/release-major-version"]);
+// Repository files that are not the app itself but still decide how a release is
+// built and signed, so a release is the only way to exercise a change to them.
+// Requesting a major version belongs here too: the file exists only to change
+// what the next release is called.
+const ALWAYS_PROGRAM = new Set([
+  ".github/release-major-version",
+  ".github/workflows/build-installers.yml",
+]);
+const ALWAYS_PROGRAM_PREFIXES = [".github/actions/"];
 
 function normalize(candidate) {
   return String(candidate).replace(/\\/g, "/").replace(/^\.\//, "").trim();
@@ -42,13 +59,16 @@ function isProgramPath(candidate) {
   if (!path) {
     return false;
   }
-  if (ALWAYS_PROGRAM.has(path)) {
+  if (ALWAYS_PROGRAM.has(path) || ALWAYS_PROGRAM_PREFIXES.some((prefix) => path.startsWith(prefix))) {
+    return true;
+  }
+  if (PROGRAM_PREFIXES.some((prefix) => path.startsWith(prefix))) {
     return true;
   }
   if (NON_PROGRAM_PREFIXES.some((prefix) => path.startsWith(prefix))) {
     return false;
   }
-  // Prose documents are documentation wherever they live, including the
+  // Prose documents are documentation wherever else they live, including the
   // release notes at the repository root.
   if (/\.(?:md|markdown|rst|adoc)$/i.test(path)) {
     return false;
