@@ -4,16 +4,13 @@ on:
   # pull_request_target runs this workflow from the default branch, so a pull
   # request cannot rewrite the checker that decides whether it is allowed.
   # Only pull request metadata is read; no code from the pull request runs.
+  #
+  # This is the only trigger. A second `pull_request` trigger runs the workflow
+  # from the pull request's merge commit, so an author could edit the job to
+  # always pass and still report a green `Branch flow` on the head commit,
+  # which would defeat the check. Until `main` carries this file the check
+  # reports nothing, and the pull request that lands it uses the admin bypass.
   pull_request_target:
-    branches:
-      - develop
-      - pre-release
-      - main
-    types: [opened, reopened, synchronize, edited, ready_for_review]
-  # TEMPORARY: keep the old trigger so this migration pull request can report
-  # the check against itself. Removed once the trusted trigger is on the
-  # default branch.
-  pull_request:
     branches:
       - develop
       - pre-release
