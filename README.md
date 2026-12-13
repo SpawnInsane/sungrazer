@@ -123,7 +123,7 @@ the scratchpad. **Find**, or **Ctrl+Shift+F**, opens the terminal search bar.
 
 ## Device library
 
-<p align="center"><img src="docs/media/device-library.png" alt="The device manager showing nested folders of saved devices" width="340"></p>
+<p align="center"><img src="docs/media/device-library.png" alt="The device manager showing nested folders of saved devices" width="280"></p>
 
 - **Add device** saves a named connection. Type a folder path such as
   `Lab / Switches`, or create the folder from the sidebar first.
@@ -222,7 +222,7 @@ the selected profiles and omits usernames, key paths, and jump hosts by default.
 
 ## Connection defaults
 
-<p align="center"><img src="docs/media/connection-defaults.png" alt="The Connection defaults settings pane, with terminal preferences for colour scheme, font size, scrollback, columns, rows and terminal emulation, and Reset and Save defaults actions" width="667"></p>
+<p align="center"><img src="docs/media/connection-defaults.png" alt="The Connection defaults settings pane, with the username and port fields above the collapsible SSH options, terminal preferences, logon actions and logging sections, and Reset and Save defaults actions" width="622"></p>
 
 **Settings → Connection defaults** prefills SSH options and terminal
 preferences in Express connect and new profiles. Leave **Username** and
@@ -245,7 +245,7 @@ in the terminal.
 
 ## Sessions and workspaces
 
-<p align="center"><img src="docs/media/active-sessions.png" alt="The active sessions dialog listing open sessions with disconnect and reconnect actions" width="640"></p>
+<p align="center"><img src="docs/media/active-sessions.png" alt="The active sessions dialog listing open sessions with disconnect and reconnect actions" width="475"></p>
 
 - Right-click a tab to clone, disconnect, reconnect, rename, save, or edit the
   session. Right-click terminal output to copy, review a clipboard paste, find
@@ -272,7 +272,7 @@ in the terminal.
 
 ## Terminal security badge
 
-<p align="center"><img src="docs/media/pq-badge.png" alt="The status bar showing SSH session open, the negotiated SHA2-256 key exchange, and the teal PQ Safe badge" width="820"></p>
+<p align="center"><img src="docs/media/pq-badge.png" alt="The status bar showing an open SSH session, the negotiated AEAD hash algorithm with the teal PQ Safe badge, the disconnect action, and the open session count" width="820"></p>
 
 The status bar shows how the session you are viewing is protected.
 
@@ -289,7 +289,7 @@ The status bar shows how the session you are viewing is protected.
 
 ## Command library and button bar
 
-<p align="center"><img src="docs/media/command-library.png" alt="The Command library settings pane, with reusable commands organised into folders and Review, Edit and Remove actions on each row" width="667"></p>
+<p align="center"><img src="docs/media/command-library.png" alt="The Command library settings pane, with reusable commands organised into folders and Review, Edit and Remove actions on each row" width="622"></p>
 
 - **Settings → Command library** organizes reusable commands into folders and
   supports JSON backup and import. Right-click a saved command to review, edit,
@@ -310,9 +310,9 @@ The status bar shows how the session you are viewing is protected.
 
 ## Keyword highlighting and known hosts
 
-<p align="center"><img src="docs/media/keyword-highlighting.png" alt="The Keyword highlighting settings pane, listing named keyword sets above the editor for colours, styles and regular expressions" width="667"></p>
+<p align="center"><img src="docs/media/keyword-highlighting.png" alt="The Keyword highlighting settings pane, listing named keyword sets above the editor for colours, styles and regular expressions" width="622"></p>
 
-<p align="center"><img src="docs/media/known-hosts.png" alt="The Known hosts settings pane listing host keys with their key type and SHA-256 fingerprint, each with a Remove action" width="667"></p>
+<p align="center"><img src="docs/media/known-hosts.png" alt="The Known hosts settings pane listing host keys with their key type and SHA-256 fingerprint, each with a Remove action" width="622"></p>
 
 - **Settings → Keyword highlighting** keeps named keyword sets. Enabled sets
   colour matched text in every open terminal. Each rule can set a colour, bold,
@@ -379,7 +379,7 @@ current OpenSSH no longer supports DSA.
 
 ## Post-quantum key exchange
 
-<p align="center"><img src="docs/media/ssh-key-exchange.png" alt="The device editor with SSH options expanded and the key exchange set to Post-quantum preferred" width="600"></p>
+<p align="center"><img src="docs/media/ssh-key-exchange.png" alt="The device editor with SSH options expanded and the key exchange set to Post-quantum preferred" width="442"></p>
 
 The OpenSSH client you have installed decides which key exchange a session can
 use. OpenSSH 9.9 and newer prefer `mlkem768x25519-sha256`, a hybrid that combines
@@ -406,7 +406,7 @@ says how the device proved its identity.
 
 ## Updates
 
-<p align="center"><img src="docs/media/updates.png" alt="The Updates settings pane, showing the installed version, a Check now button, the startup and pre-release options, and the release and install actions" width="667"></p>
+<p align="center"><img src="docs/media/updates.png" alt="The Updates settings pane, showing the installed version, a Check now button, the startup and pre-release options, and the release and install actions" width="622"></p>
 
 The status bar shows the installed version in the bottom-right corner. Select
 it, or use **Settings → Updates** and select **Check now**, to ask GitHub for
