@@ -205,7 +205,7 @@ impl Vault {
             self.write(&entries)?;
         }
         if stored_password {
-            forget_legacy(item.id);
+            forget_legacy_if_current_readable(item.id);
         }
         Ok(entries)
     }
@@ -229,7 +229,7 @@ impl Vault {
             })?;
             return Err(error);
         }
-        forget_legacy(id);
+        delete_legacy(id);
         Ok(entries)
     }
 
@@ -258,7 +258,7 @@ impl Vault {
                 })?;
                 return Err(error);
             }
-            forget_legacy(entry.id);
+            delete_legacy(entry.id);
         }
         Ok(())
     }
@@ -408,18 +408,37 @@ fn read_password(id: Uuid) -> Result<Zeroizing<String>, String> {
                 Err(error) => return Err(keyring_error(error)),
             };
             validate_password(&password)?;
-            entry
-                .set_password(password.as_str())
-                .map_err(keyring_error)?;
-            let _ = legacy.delete_credential();
+            // Adopt the entry, but keep the previous copy until the new one can
+            // be read back: some backends accept a write they never serve.
+            let adopted = entry.set_password(password.as_str()).is_ok()
+                && get_password(&entry)
+                    .map(|stored| stored.as_str() == password.as_str())
+                    .unwrap_or(false);
+            if adopted {
+                let _ = legacy.delete_credential();
+            }
             Ok(password)
         }
         Err(error) => Err(keyring_error(error)),
     }
 }
 
-/// Drop the previous-service copy once the current one is durable.
-fn forget_legacy(id: Uuid) {
+/// Drop the previous-service copy once this one can be read back. A save that
+/// did not take must not cost the only copy of the password.
+fn forget_legacy_if_current_readable(id: Uuid) {
+    let Ok(current) = key(id) else {
+        return;
+    };
+    if get_password(&current).is_err() {
+        return;
+    }
+    if let Ok(legacy) = legacy_key(id) {
+        let _ = legacy.delete_credential();
+    }
+}
+
+/// Drop the previous-service copy when the login itself is being removed.
+fn delete_legacy(id: Uuid) {
     if let Ok(legacy) = legacy_key(id) {
         let _ = legacy.delete_credential();
     }
@@ -831,5 +850,20 @@ mod tests {
         assert!(matches!(legacy.get_password(), Err(keyring::Error::NoEntry)));
 
         let _ = key(id).unwrap().delete_credential();
+    }
+
+    #[test]
+    fn keeps_the_previous_copy_when_the_current_entry_is_unreadable() {
+        let id = Uuid::new_v4();
+        let legacy = legacy_key(id).unwrap();
+        let _ = legacy.delete_credential();
+        let _ = key(id).unwrap().delete_credential();
+        legacy.set_password("keep-me").unwrap();
+
+        // Nothing was written under the current service, so the only copy stays.
+        forget_legacy_if_current_readable(id);
+
+        assert_eq!(legacy.get_password().unwrap(), "keep-me");
+        let _ = legacy.delete_credential();
     }
 }

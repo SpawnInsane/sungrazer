@@ -166,19 +166,51 @@ pub fn adopt_legacy_library(current: &Path) {
     if std::fs::rename(&legacy, current).is_ok() {
         return;
     }
-    // A rename fails across volumes: copy the files across instead.
-    if std::fs::create_dir_all(current).is_err() {
-        return;
+    // A rename fails across volumes. Stage a complete copy beside the target and
+    // only move it into place once every file has been copied, so a failed copy
+    // never leaves a partial library that the next launch would accept as real.
+    let _ = stage_and_move(&legacy, current);
+}
+
+/// Copy `legacy` into a staging directory, then swap it into `current`.
+fn stage_and_move(legacy: &Path, current: &Path) -> std::io::Result<()> {
+    let base = current
+        .parent()
+        .ok_or_else(|| std::io::Error::other("the library has no parent directory"))?;
+    let name = current
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("library");
+    let staging = base.join(format!(".{name}.adopting"));
+    let _ = std::fs::remove_dir_all(&staging);
+
+    let copied = copy_tree(legacy, &staging);
+    if copied.is_err() {
+        let _ = std::fs::remove_dir_all(&staging);
+        return copied;
     }
-    let Ok(entries) = std::fs::read_dir(&legacy) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let destination = current.join(entry.file_name());
-        if std::fs::copy(entry.path(), &destination).is_ok() {
-            let _ = std::fs::remove_file(entry.path());
+    if let Err(error) = std::fs::rename(&staging, current) {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(error);
+    }
+    let _ = std::fs::remove_dir_all(legacy);
+    Ok(())
+}
+
+/// Copy a directory tree, subdirectories included. Any failure aborts the copy
+/// so the caller can discard the staging directory.
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_tree(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), &target)?;
         }
     }
+    Ok(())
 }
 
 fn display(path: &Path) -> String {
@@ -390,5 +422,24 @@ mod tests {
         // The newer library wins; the older directory is left where it is.
         assert!(current.join("profiles.json").exists());
         assert!(legacy.exists());
+    }
+
+    #[test]
+    fn stages_a_complete_copy_before_swapping_it_in() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join(LEGACY_IDENTIFIER);
+        std::fs::create_dir_all(legacy.join("nested")).unwrap();
+        std::fs::write(legacy.join("profiles.json"), b"[]").unwrap();
+        std::fs::write(legacy.join("nested").join("credentials.json"), b"[]").unwrap();
+        let current = root.path().join(IDENTIFIER);
+
+        stage_and_move(&legacy, &current).unwrap();
+
+        // Subdirectories come across, the legacy folder is gone, and no staging
+        // directory is left behind for the next launch to trip over.
+        assert!(current.join("profiles.json").exists());
+        assert!(current.join("nested").join("credentials.json").exists());
+        assert!(!legacy.exists());
+        assert!(!root.path().join(format!(".{IDENTIFIER}.adopting")).exists());
     }
 }
