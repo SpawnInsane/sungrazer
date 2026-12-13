@@ -456,4 +456,8 @@ library. On Windows, run the executable from a terminal to see output.
 ## Security and license
 
 Report vulnerabilities privately using the [security policy](SECURITY.md).
-Switchyard SSH is available under the [MIT License](LICENSE.md).
+Switchyard SSH is released under the [Mozilla Public License 2.0](LICENSE.md).
+You can use it at work, modify it, and ship it inside a commercial or closed
+product; the condition is that changes you make to Switchyard SSH's own files
+have to be published under the same license, so a fork cannot be closed off.
+The name and logo are covered separately by the [trademark policy](TRADEMARK.md).

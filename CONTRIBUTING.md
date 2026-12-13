@@ -112,5 +112,10 @@ changes are reviewed against the same rules as the
 
 ## License
 
-By contributing, you agree that your contributions are licensed under the
-[MIT License](LICENSE.md).
+Switchyard SSH is released under the [Mozilla Public License 2.0](LICENSE.md).
+
+By contributing, you also agree to the [Contributor License Agreement](CLA.md).
+It keeps the project able to offer Switchyard SSH under other terms — a
+commercial edition, or an exception for a dependency that is licensed
+incompatibly — without having to track down every past contributor. You keep
+the copyright to your work and still publish it under the MPL.
