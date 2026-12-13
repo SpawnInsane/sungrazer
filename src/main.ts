@@ -50,6 +50,7 @@ const statusDot = element("status-dot");
 const cipherBadge = element("session-cipher");
 const cipherGlyph = element("session-cipher-glyph");
 const cipherLabel = element("session-cipher-label");
+const cipherSafety = element("session-cipher-safety");
 const sessionAction = element<HTMLButtonElement>("session-action");
 const manualConnect = element<HTMLButtonElement>("manual-connect");
 const layoutPicker = element<HTMLSelectElement>("layout");
@@ -560,10 +561,11 @@ function renderSessionStatus() {
   if (cipher) {
     cipherGlyph.innerHTML = icon(cipher.state === "none" ? "unlock" : "lock");
     cipherLabel.textContent = cipher.label;
+    cipherSafety.hidden = !cipher.postQuantum;
     cipherBadge.dataset.cipher = cipher.state;
     cipherBadge.dataset.postQuantum = String(cipher.postQuantum);
     cipherBadge.title = cipher.detail;
-    cipherBadge.setAttribute("aria-label", `${cipher.label} hash algorithm. ${cipher.detail.replace(/\n+/g, ". ")}`);
+    cipherBadge.setAttribute("aria-label", `${cipher.label} hash algorithm${cipher.postQuantum ? ", post-quantum safe" : ""}. ${cipher.detail.replace(/\n+/g, ". ")}`);
   }
   sessionAction.hidden = !active || active.state === "starting" || active.state === "stopping";
   sessionAction.textContent = active?.state === "ended" ? "Reconnect" : "Disconnect";
