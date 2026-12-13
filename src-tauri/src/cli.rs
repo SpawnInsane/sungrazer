@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const IDENTIFIER: &str = "com.spawninsane.sungrazer-ssh";
+const IDENTIFIER: &str = "dev.sungrazer.ssh";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
