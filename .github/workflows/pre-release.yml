@@ -45,12 +45,65 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Test the changed-path classifier
+        if: steps.merged_pull_request.outputs.publish == 'true'
+        run: node .github/scripts/detect-program-changes.test.cjs
+
+      - name: Test release version calculation
+        if: steps.merged_pull_request.outputs.publish == 'true'
+        run: node .github/scripts/calculate-release-version.test.cjs
+
+      - name: Calculate release candidate version
+        if: steps.merged_pull_request.outputs.publish == 'true'
+        id: calculated_version
+        run: node .github/scripts/calculate-release-version.cjs --channel=rc
+
+      # The gate asks whether pre-release carries program changes that no
+      # published release includes yet, not whether this merge itself touched
+      # the program: a candidate whose build failed, or one skipped because a
+      # release pull request was open, must be rebuilt by the next merge instead
+      # of being lost behind a documentation-only one. The base is the release
+      # pre-release is compared against, which is the last candidate, or the
+      # last stable release when no candidate exists yet.
+      - name: Detect program changes
+        if: steps.merged_pull_request.outputs.publish == 'true'
+        id: program_changes
+        env:
+          BASE_TAG: ${{ steps.calculated_version.outputs.previous_tag }}
+        run: |
+          if [ -z "${BASE_TAG}" ] || ! git rev-parse --verify --quiet "${BASE_TAG}^{commit}" >/dev/null; then
+            echo "::warning::No published release tag to compare pre-release with; assuming program changes."
+            echo "program_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only "${BASE_TAG}" HEAD > "$RUNNER_TEMP/changed-paths.txt"
+          if [ ! -s "$RUNNER_TEMP/changed-paths.txt" ]; then
+            # HEAD is the commit that release was cut from: a re-run on an
+            # already published revision has nothing to publish.
+            echo "HEAD is the commit ${BASE_TAG} was cut from; nothing to release."
+            echo "program_changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node .github/scripts/detect-program-changes.cjs "$RUNNER_TEMP/changed-paths.txt"
+
       - name: Decide whether to publish a prerelease
         if: steps.merged_pull_request.outputs.publish == 'true'
         id: release_needed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROGRAM_CHANGED: ${{ steps.program_changes.outputs.program_changed }}
+          BASE_TAG: ${{ steps.calculated_version.outputs.previous_tag }}
         run: |
+          if [ "${PROGRAM_CHANGED:-}" != 'true' ]; then
+            echo "pre-release carries no program changes beyond ${BASE_TAG:-the last release}; not cutting a release candidate."
+            {
+              echo "### Release candidate skipped"
+              echo
+              echo "Since the last published release (\`${BASE_TAG}\`), \`pre-release\` carries no program changes — only documentation and repository files, or nothing at all — so it cannot change the app: no release candidate and no installers were built. The next merge that brings a program change cuts the candidate and carries these changes with it."
+            } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           EXISTING_TAG="$(git tag --points-at HEAD --list 'v*-rc.*' | head -n 1)"
           if [ -n "$EXISTING_TAG" ]; then
             echo "${GITHUB_SHA} already has prerelease tag ${EXISTING_TAG}; skipping duplicate release."
@@ -77,15 +130,6 @@ jobs:
             exit 0
           fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
-
-      - name: Test release version calculation
-        if: steps.release_needed.outputs.publish == 'true'
-        run: node .github/scripts/calculate-release-version.test.cjs
-
-      - name: Calculate release candidate version
-        if: steps.release_needed.outputs.publish == 'true'
-        id: calculated_version
-        run: node .github/scripts/calculate-release-version.cjs --channel=rc
 
   prepare_version:
     needs: calculate_version
@@ -194,20 +238,162 @@ jobs:
           RELEASE_TAG: ${{ needs.calculate_version.outputs.new_tag }}
         run: node .github/scripts/build-update-manifest.cjs "$RELEASE_TAG" installers latest.json
 
+      # The release API can answer a transient 403 ("Resource not accessible by
+      # integration") or a 5xx even when the token holds contents: write, so each
+      # call is retried with backoff instead of failing a build that already spent
+      # minutes producing installers.
       - name: Create prerelease
-        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
-        with:
-          tag: ${{ needs.calculate_version.outputs.new_tag }}
-          commit: ${{ needs.prepare_version.outputs.commit_sha }}
-          name: ${{ needs.calculate_version.outputs.release_name }}
-          bodyFile: body.md
-          artifacts: "installers/*,latest.json"
-          artifactErrorsFailBuild: true
-          immutableCreate: true
-          generateReleaseNotes: true
-          generateReleaseNotesPreviousTag: ${{ needs.calculate_version.outputs.previous_tag }}
-          prerelease: true
-          makeLatest: false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.calculate_version.outputs.new_tag }}
+          RELEASE_NAME: ${{ needs.calculate_version.outputs.release_name }}
+          PREVIOUS_TAG: ${{ needs.calculate_version.outputs.previous_tag }}
+          TARGET_COMMIT: ${{ needs.prepare_version.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+
+          retry() {
+            local attempt=1 delay=15
+            until "$@"; do
+              if [ "$attempt" -ge 5 ]; then
+                echo "$1 $2 $3 failed after ${attempt} attempts." >&2
+                return 1
+              fi
+              echo "$1 $2 $3 failed (attempt ${attempt}/5); retrying in ${delay}s." >&2
+              sleep "$delay"
+              attempt=$((attempt + 1))
+              delay=$((delay * 2))
+            done
+          }
+
+          # Fail before touching the release if the packaging produced nothing,
+          # so a broken build cannot leave an empty draft behind.
+          mapfile -t assets < <(find installers -type f | sort)
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "::error::No installer assets were staged in installers/; refusing to publish a release without installers."
+            exit 1
+          fi
+          assets+=(latest.json)
+
+          RELEASE_STATE=""
+          # 0 = state known (in RELEASE_STATE), 1 = no release for the tag,
+          # 2 = state could not be read. Only a definite 404 counts as absent; a
+          # transient error is retried instead of being mistaken for "no release".
+          release_state() {
+            local out attempt=1 delay=15
+            while true; do
+              if out="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" 2>&1)"; then
+                RELEASE_STATE="$(printf '%s' "$out" \
+                  | jq -r '"\(if .draft then "draft" else "published" end) \(.target_commitish)"')"
+                return 0
+              fi
+              case "$out" in
+                *"HTTP 404"*) return 1 ;;
+              esac
+              if [ "$attempt" -ge 5 ]; then
+                echo "::error::Could not read the state of ${RELEASE_TAG}: ${out}" >&2
+                return 2
+              fi
+              echo "Reading ${RELEASE_TAG} failed (attempt ${attempt}/5); retrying in ${delay}s." >&2
+              sleep "$delay"
+              attempt=$((attempt + 1))
+              delay=$((delay * 2))
+            done
+          }
+
+          rc=0
+          release_state || rc=$?
+          case "$rc" in
+            0)
+              case "$RELEASE_STATE" in
+                "published "*)
+                  # Never replace a published release; that is a real conflict.
+                  echo "::error::Release ${RELEASE_TAG} is already published (${RELEASE_STATE}); delete it and re-run."
+                  exit 1
+                  ;;
+                "draft "*)
+                  # Discard any leftover draft — at this commit or an earlier one —
+                  # and recreate it, so a re-run after a new commit self-heals
+                  # instead of needing a manual delete.
+                  echo "Discarding the leftover draft release ${RELEASE_TAG} (${RELEASE_STATE})."
+                  retry gh release delete "$RELEASE_TAG" --yes
+                  # The tag outlives a deleted draft and may point at another
+                  # commit; move it to TARGET_COMMIT so the recreated release and
+                  # its asset URLs land on the commit being released. A transient
+                  # read error must not be mistaken for "no tag".
+                  tag_sha=""
+                  for attempt in 1 2 3 4 5; do
+                    if out="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" 2>&1)"; then
+                      tag_sha="$(printf '%s' "$out" | jq -r '.object.sha')"
+                      break
+                    fi
+                    case "$out" in
+                      *"HTTP 404"*) break ;;
+                    esac
+                    if [ "$attempt" -ge 5 ]; then
+                      echo "::error::Could not read tag ${RELEASE_TAG}: ${out}"
+                      exit 1
+                    fi
+                    sleep "$((10 * attempt))"
+                  done
+                  if [ -n "$tag_sha" ] && [ "$tag_sha" != "$TARGET_COMMIT" ]; then
+                    echo "Tag ${RELEASE_TAG} points at ${tag_sha}; moving it to ${TARGET_COMMIT}."
+                    retry gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}" \
+                      -f sha="$TARGET_COMMIT" -F force=true >/dev/null \
+                      || { echo "::error::Could not move tag ${RELEASE_TAG} to ${TARGET_COMMIT} after retries."; exit 1; }
+                  fi
+                  ;;
+                *)
+                  echo "::error::Unrecognized release state for ${RELEASE_TAG} (${RELEASE_STATE}); delete it and re-run."
+                  exit 1
+                  ;;
+              esac
+              ;;
+            1) : ;;
+            *) exit 1 ;;
+          esac
+
+          # A retried create can land even when its response is lost, so treat
+          # "a draft for this commit exists now" as success. Any other outcome is
+          # reported with the release state so a real failure is not misread.
+          if ! retry gh release create "$RELEASE_TAG" \
+            --draft \
+            --title "$RELEASE_NAME" \
+            --notes "$(cat body.md)" \
+            --generate-notes \
+            --notes-start-tag "$PREVIOUS_TAG" \
+            --prerelease \
+            --latest=false \
+            --target "$TARGET_COMMIT"; then
+            create_rc=0
+            release_state || create_rc=$?
+            if [ "$create_rc" -eq 0 ] && [ "$RELEASE_STATE" = "draft ${TARGET_COMMIT}" ]; then
+              echo "Release ${RELEASE_TAG} exists despite the failed create (draft at ${TARGET_COMMIT}); continuing."
+            else
+              echo "::error::Could not create ${RELEASE_TAG}: no draft at ${TARGET_COMMIT} exists (state: ${RELEASE_STATE:-unread}, rc=${create_rc})."
+              exit 1
+            fi
+          fi
+
+          retry gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+
+          # Publish only when the release carries exactly the staged assets, so a
+          # partial upload — or a stale name from an earlier attempt — never
+          # becomes the set clients update from. GitHub rewrites asset names on
+          # upload (spaces become dots), so normalize both sides the same way and
+          # compare counts as well as names.
+          normalize_asset() { sed 's/[^A-Za-z0-9._-]\+/./g'; }
+          expected_names="$(printf '%s\n' "${assets[@]}" | sed 's|.*/||' | normalize_asset | sort | paste -sd ' ' -)"
+          actual_json="$(retry gh release view "$RELEASE_TAG" --json assets)"
+          actual_names="$(printf '%s' "$actual_json" | jq -r '.assets[].name' | normalize_asset | sort | paste -sd ' ' -)"
+          actual_count="$(printf '%s' "$actual_json" | jq -r '.assets | length')"
+          if [ "$actual_names" != "$expected_names" ] || [ "$actual_count" -ne "${#assets[@]}" ]; then
+            echo "::error::Release ${RELEASE_TAG} carries ${actual_count} asset(s) [${actual_names}]; expected ${#assets[@]} exactly [${expected_names}]."
+            exit 1
+          fi
+          echo "Verified ${#assets[@]} assets on ${RELEASE_TAG}."
+
+          retry gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false
 
       - name: Verify the published update manifest
         env:

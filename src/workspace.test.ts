@@ -31,6 +31,20 @@ describe("device backups", () => {
     expect(device.logging?.uniqueName).toBe(false);
   });
 
+  it("leaves imported logon automation disabled until it is reviewed", () => {
+    const [device] = parseDevices(backup({
+      host: "edge.example",
+      logon: {
+        initialCommand: "reload",
+        sendInitialCarriageReturn: false,
+        expectSend: [{ expect: "Password:", send: "secret\r" }],
+        enabled: true,
+      },
+    }), "devices.json").devices;
+    expect(device.logon?.enabled).toBe(false);
+    expect(device.logon?.initialCommand).toBe("reload");
+  });
+
   it("defaults legacy backups to SSH", () => {
     const [device] = parseDevices(backup({ host: "core.example" }), "devices.json").devices;
     expect(device.protocol).toBe("ssh");
