@@ -11,6 +11,9 @@ use std::{
 };
 
 const IDENTIFIER: &str = "dev.sungrazer.ssh";
+/// Identifier used before the namespace moved to sungrazer.dev. A release
+/// candidate shipped under it, so its directory can still hold a device library.
+const LEGACY_IDENTIFIER: &str = "com.spawninsane.sungrazer-ssh";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
@@ -120,20 +123,23 @@ pub fn config_dir() -> Result<PathBuf, String> {
     if let Some(directory) = std::env::var_os("SUNGRAZER_SSH_CONFIG_DIR") {
         return Ok(PathBuf::from(directory));
     }
+    let directory = app_data_base()?.join(IDENTIFIER);
+    adopt_legacy_library(&directory);
+    Ok(directory)
+}
+
+/// The per-platform base directory that holds one folder per application.
+fn app_data_base() -> Result<PathBuf, String> {
     #[cfg(windows)]
     {
         std::env::var_os("APPDATA")
-            .map(|base| PathBuf::from(base).join(IDENTIFIER))
+            .map(PathBuf::from)
             .ok_or_else(|| "APPDATA is not set, so the device library cannot be located.".into())
     }
     #[cfg(target_os = "macos")]
     {
         std::env::var_os("HOME")
-            .map(|home| {
-                PathBuf::from(home)
-                    .join("Library/Application Support")
-                    .join(IDENTIFIER)
-            })
+            .map(|home| PathBuf::from(home).join("Library/Application Support"))
             .ok_or_else(|| "HOME is not set, so the device library cannot be located.".into())
     }
     #[cfg(all(unix, not(target_os = "macos")))]
@@ -143,8 +149,35 @@ pub fn config_dir() -> Result<PathBuf, String> {
             .or_else(|| {
                 std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
             })
-            .map(|base| base.join(IDENTIFIER))
             .ok_or_else(|| "HOME is not set, so the device library cannot be located.".into())
+    }
+}
+
+/// Take over the device library an earlier release candidate saved under the
+/// pre-sungrazer.dev identifier, once, so an upgrade opens with its devices.
+pub fn adopt_legacy_library(current: &Path) {
+    let Some(base) = current.parent() else {
+        return;
+    };
+    let legacy = base.join(LEGACY_IDENTIFIER);
+    if current.exists() || !legacy.exists() {
+        return;
+    }
+    if std::fs::rename(&legacy, current).is_ok() {
+        return;
+    }
+    // A rename fails across volumes: copy the files across instead.
+    if std::fs::create_dir_all(current).is_err() {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(&legacy) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let destination = current.join(entry.file_name());
+        if std::fs::copy(entry.path(), &destination).is_ok() {
+            let _ = std::fs::remove_file(entry.path());
+        }
     }
 }
 
@@ -326,5 +359,36 @@ mod tests {
         assert!(store.import_backup(&path).is_err());
         std::fs::write(&path, "not json").unwrap();
         assert!(store.import_backup(&path).is_err());
+    }
+
+    #[test]
+    fn adopts_the_device_library_from_the_previous_identifier() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join(LEGACY_IDENTIFIER);
+        std::fs::create_dir_all(&legacy).unwrap();
+        std::fs::write(legacy.join("profiles.json"), b"[]").unwrap();
+        let current = root.path().join(IDENTIFIER);
+
+        adopt_legacy_library(&current);
+
+        assert!(current.join("profiles.json").exists());
+        assert!(!legacy.exists());
+    }
+
+    #[test]
+    fn leaves_a_current_library_untouched() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join(LEGACY_IDENTIFIER);
+        std::fs::create_dir_all(&legacy).unwrap();
+        std::fs::write(legacy.join("profiles.json"), b"[]").unwrap();
+        let current = root.path().join(IDENTIFIER);
+        std::fs::create_dir_all(&current).unwrap();
+        std::fs::write(current.join("profiles.json"), b"[]").unwrap();
+
+        adopt_legacy_library(&current);
+
+        // The newer library wins; the older directory is left where it is.
+        assert!(current.join("profiles.json").exists());
+        assert!(legacy.exists());
     }
 }

@@ -32,6 +32,9 @@ fn main() {
         .manage(ssh::Sessions::default())
         .setup(|app| {
             let directory = app.path().app_data_dir()?;
+            // An install from the previous release candidate keeps its device
+            // library and saved logins under the old identifier.
+            cli::adopt_legacy_library(&directory);
             app.manage(profiles::Profiles::new(directory.clone()));
             app.manage(vault::Vault::new(directory));
             Ok(())
