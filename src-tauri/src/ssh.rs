@@ -2,6 +2,7 @@ use crate::{
     askpass::{Askpass, HostKeyConfirmation},
     cipher::{CipherInfo, parse_debug_cipher},
     logging::{LogSettings, LogWriter},
+    post_quantum::SshCapabilities,
     telnet::TelnetCodec,
     vault::Vault,
 };
@@ -206,6 +207,8 @@ struct SshOptions {
     identity_file: String,
     certificate_file: String,
     jump_host: String,
+    /// How the session picks its key exchange methods.
+    key_exchange: KeyExchangePolicy,
     keep_alive: Option<u16>,
     compression: bool,
     forward_agent: bool,
@@ -231,6 +234,21 @@ struct TcpForward {
 enum ForwardDirection {
     Local,
     Remote,
+}
+
+/// How a device chooses key exchange methods when a session starts.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum KeyExchangePolicy {
+    /// Leave the choice to the OpenSSH client's own preference order.
+    #[default]
+    Default,
+    /// Ask for a post-quantum hybrid first, keeping the client's classical
+    /// defaults as a fallback.
+    PostQuantum,
+    /// Refuse to connect unless the device and client agree on a
+    /// post-quantum hybrid.
+    PostQuantumOnly,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -293,7 +311,38 @@ impl Endpoint {
     }
 
     fn command(&self, kind: SessionKind) -> CommandBuilder {
-        self.command_with_vault(kind, false, false)
+        self.command_with_vault(kind, false, false, None)
+    }
+
+    /// The `KexAlgorithms` override this device asks for, resolved against
+    /// the OpenSSH client that will run it. `None` leaves the client's own
+    /// preference order untouched.
+    pub(crate) fn resolved_kex(
+        &self,
+        capabilities: &SshCapabilities,
+    ) -> Result<Option<String>, String> {
+        match self.options.key_exchange {
+            KeyExchangePolicy::Default => Ok(None),
+            KeyExchangePolicy::PostQuantum => capabilities
+                .preferred()
+                .map(Some)
+                .ok_or_else(|| Self::post_quantum_unavailable(capabilities)),
+            KeyExchangePolicy::PostQuantumOnly => capabilities
+                .post_quantum_only()
+                .map(Some)
+                .ok_or_else(|| Self::post_quantum_unavailable(capabilities)),
+        }
+    }
+
+    fn post_quantum_unavailable(capabilities: &SshCapabilities) -> String {
+        let client = if capabilities.version.is_empty() {
+            "the OpenSSH client".to_owned()
+        } else {
+            format!("OpenSSH {}", capabilities.version)
+        };
+        format!(
+            "{client} offers no post-quantum key exchange. Install OpenSSH 9.9 or newer for ML-KEM-768, or set this device's key exchange to the OpenSSH default."
+        )
     }
 
     fn command_with_vault(
@@ -301,6 +350,7 @@ impl Endpoint {
         kind: SessionKind,
         using_vault: bool,
         legacy_host_keys: bool,
+        kex: Option<&str>,
     ) -> CommandBuilder {
         let (program, port_flag) = match kind {
             SessionKind::Ssh => (executable("ssh"), "-p"),
@@ -351,6 +401,9 @@ impl Endpoint {
             command.args(["-o", "HostKeyAlgorithms=+ssh-rsa"]);
         }
         command.args(["-o", "ConnectTimeout=15"]);
+        if let Some(kex) = kex {
+            command.args(["-o", &format!("KexAlgorithms={kex}")]);
+        }
         self.options.apply(&mut command, kind);
         if let Some(port) = self.port {
             command.args([port_flag, &port.to_string()]);
@@ -544,7 +597,7 @@ impl SshOptions {
     }
 }
 
-fn executable(name: &str) -> String {
+pub(crate) fn executable(name: &str) -> String {
     if cfg!(windows) {
         format!("{name}.exe")
     } else {
@@ -703,6 +756,7 @@ pub async fn start_session(
                 }
                 .validated()?;
                 let host = endpoint.host.clone();
+                let kex = endpoint.resolved_kex(crate::post_quantum::capabilities())?;
                 if use_vault {
                     let id = endpoint
                         .credential_id
@@ -743,7 +797,7 @@ pub async fn start_session(
                             response.recv_timeout(timeout).unwrap_or(false)
                         });
                     let build = move |legacy: bool| {
-                        let mut command = endpoint.command_with_vault(kind, true, legacy);
+                        let mut command = endpoint.command_with_vault(kind, true, legacy, kex.as_deref());
                         let broker = crate::askpass::attach(
                             &mut command,
                             &endpoint.username,
@@ -767,7 +821,7 @@ pub async fn start_session(
                     }
                     let build = move |legacy: bool| {
                         Ok((
-                            endpoint.command_with_vault(kind, false, legacy),
+                            endpoint.command_with_vault(kind, false, legacy, kex.as_deref()),
                             None::<Askpass>,
                         ))
                     };
@@ -1912,7 +1966,7 @@ mod tests {
         .unwrap();
         let offers_legacy = |legacy: bool| {
             endpoint
-                .command_with_vault(SessionKind::Ssh, false, legacy)
+                .command_with_vault(SessionKind::Ssh, false, legacy, None)
                 .get_argv()
                 .iter()
                 .any(|arg| arg.to_string_lossy().contains("HostKeyAlgorithms=+ssh-rsa"))
@@ -1930,7 +1984,7 @@ mod tests {
         .validated()
         .unwrap();
         let argv = endpoint
-            .command_with_vault(SessionKind::Ssh, false, false)
+            .command_with_vault(SessionKind::Ssh, false, false, None)
             .get_argv()
             .iter()
             .map(|arg| arg.to_string_lossy().into_owned())
@@ -1955,6 +2009,8 @@ mod tests {
                 server_mac: "hmac-sha2-256".into(),
                 kex: "curve25519-sha256".into(),
                 host_key: "ssh-ed25519".into(),
+                post_quantum: true,
+                post_quantum_host_key: false,
                 weak: false,
             },
         };
@@ -1964,6 +2020,8 @@ mod tests {
         assert_eq!(value["cipher"]["serverMac"], "hmac-sha2-256");
         assert_eq!(value["cipher"]["hostKey"], "ssh-ed25519");
         assert_eq!(value["cipher"]["weak"], false);
+        assert_eq!(value["cipher"]["postQuantum"], true);
+        assert_eq!(value["cipher"]["postQuantumHostKey"], false);
     }
 
     #[test]
@@ -2019,5 +2077,98 @@ mod tests {
         assert!(!needs_ssh_username(SessionKind::Ssh, "netops"));
         assert!(!needs_ssh_username(SessionKind::Local, ""));
         assert!(!needs_ssh_username(SessionKind::Telnet, ""));
+    }
+
+    fn post_quantum_capabilities() -> SshCapabilities {
+        SshCapabilities {
+            version: "10.6p1".into(),
+            kex: vec![
+                "mlkem768x25519-sha256".into(),
+                "curve25519-sha256".into(),
+            ],
+            host_key_algorithms: vec!["ssh-ed25519".into()],
+            post_quantum_kex: vec!["mlkem768x25519-sha256".into()],
+            post_quantum_host_keys: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn key_exchange_defaults_to_the_client_order_for_existing_devices() {
+        let options: SshOptions =
+            serde_json::from_value(serde_json::json!({ "compression": true })).unwrap();
+        assert_eq!(options.key_exchange, KeyExchangePolicy::Default);
+
+        let mut pinned = options;
+        pinned.key_exchange = KeyExchangePolicy::PostQuantumOnly;
+        let value = serde_json::to_value(&pinned).unwrap();
+        assert_eq!(value["keyExchange"], "post-quantum-only");
+        let reloaded: SshOptions = serde_json::from_value(value).unwrap();
+        assert_eq!(reloaded.key_exchange, KeyExchangePolicy::PostQuantumOnly);
+    }
+
+    #[test]
+    fn resolves_the_key_exchange_policy_against_the_client() {
+        let endpoint: Endpoint = serde_json::from_value::<Endpoint>(serde_json::json!({
+            "host": "router", "username": "operator", "port": null
+        }))
+        .unwrap()
+        .validated()
+        .unwrap();
+        let capabilities = post_quantum_capabilities();
+        assert_eq!(endpoint.resolved_kex(&capabilities).unwrap(), None);
+
+        let mut preferred = endpoint.clone();
+        preferred.options.key_exchange = KeyExchangePolicy::PostQuantum;
+        assert_eq!(
+            preferred.resolved_kex(&capabilities).unwrap().as_deref(),
+            Some("mlkem768x25519-sha256,curve25519-sha256")
+        );
+
+        let mut required = endpoint.clone();
+        required.options.key_exchange = KeyExchangePolicy::PostQuantumOnly;
+        assert_eq!(
+            required.resolved_kex(&capabilities).unwrap().as_deref(),
+            Some("mlkem768x25519-sha256")
+        );
+
+        let legacy = SshCapabilities {
+            version: "9.5p2".into(),
+            kex: vec!["curve25519-sha256".into()],
+            host_key_algorithms: Vec::new(),
+            post_quantum_kex: Vec::new(),
+            post_quantum_host_keys: Vec::new(),
+        };
+        let error = preferred.resolved_kex(&legacy).unwrap_err();
+        assert!(error.contains("OpenSSH 9.5p2"), "{error}");
+        assert!(error.contains("OpenSSH 9.9"), "{error}");
+    }
+
+    #[test]
+    fn the_key_exchange_override_is_only_passed_when_requested() {
+        let endpoint: Endpoint = serde_json::from_value::<Endpoint>(serde_json::json!({
+            "host": "router", "username": "operator", "port": null
+        }))
+        .unwrap()
+        .validated()
+        .unwrap();
+        let arguments = |kex: Option<&str>| {
+            endpoint
+                .command_with_vault(SessionKind::Ssh, false, false, kex)
+                .get_argv()
+                .iter()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+        };
+        assert!(
+            !arguments(None)
+                .iter()
+                .any(|arg| arg.starts_with("KexAlgorithms="))
+        );
+        let pinned = arguments(Some("mlkem768x25519-sha256"));
+        let position = pinned
+            .iter()
+            .position(|arg| arg == "KexAlgorithms=mlkem768x25519-sha256")
+            .expect("the override is on the command line");
+        assert_eq!(pinned[position - 1], "-o");
     }
 }

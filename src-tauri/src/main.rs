@@ -6,6 +6,7 @@ mod cli;
 mod exports;
 mod known_hosts;
 mod logging;
+mod post_quantum;
 mod profiles;
 mod settings_export;
 mod ssh;
@@ -57,6 +58,7 @@ fn main() {
             exports::open_printable,
             known_hosts::list_known_hosts,
             known_hosts::remove_known_host,
+            post_quantum::ssh_capabilities,
             ssh::validate_endpoint,
             ssh::start_session,
             ssh::start_network_session,

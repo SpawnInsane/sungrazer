@@ -89,6 +89,18 @@ Saved passwords require a direct SSH or SFTP connection and an OpenSSH client wi
 
 Some older network devices present only an RSA host key signed with SHA-1 (`ssh-rsa`). Switchyard tries the modern host-key algorithms first and, only when the device offers nothing newer, retries once offering `ssh-rsa` so the connection can still be made; the host key fingerprint is still verified before any password is sent. Devices that present only DSA (`ssh-dss`) keys cannot be reached, because current OpenSSH no longer supports DSA.
 
+## Post-quantum key exchange
+
+The OpenSSH client on this computer decides which key exchange a session can use. OpenSSH 9.9 and newer prefer `mlkem768x25519-sha256`, a hybrid that combines ML-KEM-768 with X25519, whenever the device supports it too.
+
+Each SSH device can set its key exchange under **SSH options → Key exchange**:
+
+- **OpenSSH default** leaves the order to the client, which already prefers a post-quantum hybrid.
+- **Post-quantum preferred** puts every post-quantum method the client offers first and keeps its classical methods as a fallback.
+- **Post-quantum only** refuses to connect unless a post-quantum method is negotiated.
+
+The editor shows what the installed client supports and disables the post-quantum choices when it supports none. The Windows inbox client (9.5p2) supports none; install Win32-OpenSSH 9.9 or newer to enable this. The status bar prefixes the badge with **PQ** when the negotiated key exchange is a post-quantum hybrid, and its tooltip marks a host key as post-quantum when the server proves an ML-DSA key. Key agreement and authentication are reported separately: a hybrid key exchange protects recorded traffic from later decryption, while the host key algorithm says how the device proved its identity.
+
 ## Repository releases
 
 Changes flow through three branches:

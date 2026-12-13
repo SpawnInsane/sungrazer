@@ -4,7 +4,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import "@xterm/xterm/css/xterm.css";
 import "./style.css";
 import * as desktop from "./desktop";
-import type { Endpoint, Profile, SerialOptions, SessionCipher, SessionKind } from "./desktop";
+import type { Endpoint, KeyExchangePolicy, Profile, SerialOptions, SessionCipher, SessionKind, SshCapabilities } from "./desktop";
 import { icon, type Icon } from "./icons";
 import { bindDeviceManager } from "./device-library";
 import { bindSavedSessions } from "./saved-sessions";
@@ -28,7 +28,7 @@ import { defaultLogSettings } from "./desktop";
 import type { LogSettings } from "./desktop";
 import { protocolInfo } from "./protocols";
 import { importLabel, importPercent, ringOffset, type ImportStage } from "./import-progress";
-import { describeCipher } from "./session-cipher";
+import { describeCipher, describeKeyExchange } from "./session-cipher";
 import { importLogins } from "./import-logins";
 
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -72,6 +72,12 @@ let profileRevision = 0;
 let editing: Profile | null = null;
 let dialogMode: "quick" | "device" | "defaults" = "quick";
 let connectionDefaults = readStored<Partial<Pick<Endpoint, "username" | "port" | "options" | "terminal">>>(keys.defaults, {});
+let sshCapabilitiesPromise: Promise<SshCapabilities | null> | null = null;
+
+async function loadSshCapabilities(): Promise<SshCapabilities | null> {
+  sshCapabilitiesPromise ??= desktop.sshCapabilities().catch(() => null);
+  return sshCapabilitiesPromise;
+}
 let libraryError = "";
 let layout: Layout = "tabs";
 let settings = readStored<TerminalSettings>(keys.settings, { theme: "dark", fontSize: 14, scrollback: 5000 });
@@ -265,6 +271,7 @@ function showDialog(
     if (field.type === "checkbox") field.checked = value === true;
     else field.value = String(value ?? "");
   }
+  (form.elements.namedItem("keyExchange") as HTMLSelectElement).value = template.options?.keyExchange ?? "default";
   for (const key of Object.keys(terminalFields) as (keyof typeof terminalFields)[]) {
     const field = form.elements.namedItem(terminalFields[key]) as HTMLInputElement | HTMLSelectElement;
     const value = template.terminal?.[key];
@@ -293,6 +300,7 @@ function showDialog(
   if (device) credentialVault.showForDevice(profile?.credentialId ?? null);
   updateForwardFields();
   updateProtocolHint();
+  renderKeyExchangeHint();
   dialog.showModal();
   if (defaults) (form.elements.namedItem("username") as HTMLInputElement).focus();
   else element<HTMLInputElement>(quick ? "host" : "name").focus();
@@ -305,6 +313,19 @@ function updateProfileFields() {
 }
 
 quickSave.addEventListener("change", updateProfileFields);
+
+function renderKeyExchangeHint() {
+  const select = form.elements.namedItem("keyExchange") as HTMLSelectElement;
+  const hint = element("key-exchange-hint");
+  void loadSshCapabilities().then((capabilities) => {
+    const { text, offered } = describeKeyExchange(capabilities);
+    for (const option of Array.from(select.options)) {
+      if (option.value.startsWith("post-quantum")) option.disabled = !offered;
+    }
+    if (!offered && select.value !== "default") select.value = "default";
+    hint.textContent = text;
+  });
+}
 
 function updateForwardFields() {
   const fields = element("forward-fields");
@@ -390,6 +411,7 @@ form.addEventListener("submit", async (event) => {
       identityFile: value("identityFile"), certificateFile: value("certificateFile"), jumpHost: value("jumpHost"),
       keepAlive: number("keepAlive"), socksPort: number("socksPort"),
       compression: fields.has("compression"), forwardAgent: fields.has("forwardAgent"), forwardX11: fields.has("forwardX11"),
+      keyExchange: value("keyExchange") as KeyExchangePolicy,
       tcpForward: forwardDirection.value ? {
         direction: forwardDirection.value === "remote" ? "remote" : "local", targetHost: value("forwardHost"),
         listenPort: Number(value("listenPort")), targetPort: Number(value("targetPort")),
@@ -539,6 +561,7 @@ function renderSessionStatus() {
     cipherGlyph.innerHTML = icon(cipher.state === "none" ? "unlock" : "lock");
     cipherLabel.textContent = cipher.label;
     cipherBadge.dataset.cipher = cipher.state;
+    cipherBadge.dataset.postQuantum = String(cipher.postQuantum);
     cipherBadge.title = cipher.detail;
     cipherBadge.setAttribute("aria-label", `${cipher.label} hash algorithm. ${cipher.detail.replace(/\n+/g, ". ")}`);
   }

@@ -158,10 +158,14 @@ export interface DeviceTerminalPreferences {
   term?: TerminalType | null;
 }
 
+/** How a device chooses its key exchange methods. */
+export type KeyExchangePolicy = "default" | "post-quantum" | "post-quantum-only";
+
 export interface SshOptions {
   identityFile: string;
   certificateFile: string;
   jumpHost: string;
+  keyExchange?: KeyExchangePolicy;
   keepAlive: number | null;
   socksPort: number | null;
   compression: boolean;
@@ -223,6 +227,19 @@ export interface SessionCipher {
   hostKey: string;
   /** A legacy cipher or MAC is in use. */
   weak: boolean;
+  /** The key exchange is a post-quantum hybrid. */
+  postQuantum: boolean;
+  /** The server's host key signs with ML-DSA. */
+  postQuantumHostKey: boolean;
+}
+
+/** What the OpenSSH client on this machine offers for key exchange. */
+export interface SshCapabilities {
+  version: string;
+  kex: string[];
+  hostKeyAlgorithms: string[];
+  postQuantumKex: string[];
+  postQuantumHostKeys: string[];
 }
 
 interface TerminalSize {
@@ -325,6 +342,11 @@ export async function renameProfileFolder(from: string, to: string): Promise<Pro
   });
   localStorage.setItem(previewKey, JSON.stringify(next));
   return next;
+}
+
+export async function sshCapabilities(): Promise<SshCapabilities | null> {
+  if (!isTauri()) return null;
+  return invoke("ssh_capabilities");
 }
 
 export async function validateEndpoint(endpoint: Endpoint): Promise<Endpoint> {

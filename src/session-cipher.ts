@@ -1,4 +1,4 @@
-import type { SessionCipher, SessionKind } from "./desktop";
+import type { SessionCipher, SessionKind, SshCapabilities } from "./desktop";
 
 export interface CipherDisplay {
   /** Short name for the status bar chip. */
@@ -7,6 +7,8 @@ export interface CipherDisplay {
   detail: string;
   /** `none` means the transport is not encrypted at all. */
   state: "secure" | "weak" | "none";
+  /** The key exchange is a post-quantum hybrid. */
+  postQuantum: boolean;
 }
 
 const TOKEN_LABELS: Record<string, string> = {
@@ -29,6 +31,17 @@ const TOKEN_LABELS: Record<string, string> = {
   enc: "ENC",
   none: "None",
   implicit: "AEAD",
+  mlkem768: "ML-KEM-768",
+  "mlkem768x25519": "ML-KEM-768/X25519",
+  "mlkem768nistp256": "ML-KEM-768/P-256",
+  sntrup761: "sntrup761",
+  curve25519: "Curve25519",
+  x25519: "X25519",
+  sha256: "SHA2-256",
+  sha512: "SHA2-512",
+  mldsa44: "ML-DSA-44",
+  mldsa65: "ML-DSA-65",
+  mldsa87: "ML-DSA-87",
 };
 
 const EXTENSION_SUFFIX = "@openssh.com";
@@ -104,9 +117,43 @@ function sshDetail(cipher: SessionCipher): string {
       : `Encryption: ${forward} client to server, ${reverse} server to client`,
     `Authentication: ${authentication(cipher)}`,
   ];
-  if (cipher.kex) lines.push(`Key exchange: ${cipherName(cipher.kex)}`);
-  if (cipher.hostKey) lines.push(`Host key: ${cipherName(cipher.hostKey)}`);
+  if (cipher.kex) {
+    const kind = cipher.postQuantum ? " (post-quantum hybrid)" : "";
+    lines.push(`Key exchange: ${cipherName(cipher.kex)}${kind}`);
+  }
+  if (cipher.hostKey) {
+    const kind = cipher.postQuantumHostKey ? " (post-quantum)" : "";
+    lines.push(`Host key: ${cipherName(cipher.hostKey)}${kind}`);
+  }
   return lines.join("\n");
+}
+
+export interface KeyExchangeHint {
+  /** Short label for the SSH options panel. */
+  text: string;
+  /** Whether the client can negotiate a post-quantum key exchange at all. */
+  offered: boolean;
+}
+
+/**
+ * Explain what the installed OpenSSH client offers for key exchange, and
+ * whether the post-quantum choices can be enabled.
+ */
+export function describeKeyExchange(capabilities: SshCapabilities | null): KeyExchangeHint {
+  if (!capabilities) {
+    return {
+      text: "Post-quantum key exchange is available in the desktop app.",
+      offered: false,
+    };
+  }
+  const offered = capabilities.postQuantumKex.length > 0;
+  const client = capabilities.version ? `OpenSSH ${capabilities.version}` : "This OpenSSH client";
+  return {
+    offered,
+    text: offered
+      ? `${client} supports ${capabilities.postQuantumKex.join(", ")}. OpenSSH already prefers these by default; pick an option above to pin them for this device.`
+      : `${client} offers no post-quantum key exchange. Install OpenSSH 9.9 or newer to negotiate ML-KEM-768 with devices that support it.`,
+  };
 }
 
 /**
@@ -117,16 +164,19 @@ function sshDetail(cipher: SessionCipher): string {
 export function describeCipher(kind: SessionKind, cipher: SessionCipher | null): CipherDisplay | null {
   if (kind === "ssh" || kind === "sftp") {
     if (!cipher) return null;
+    const hash = hashAlgorithm(cipher);
     return {
-      label: hashAlgorithm(cipher),
+      label: cipher.postQuantum ? `PQ · ${hash}` : hash,
       detail: sshDetail(cipher),
       state: cipher.weak ? "weak" : "secure",
+      postQuantum: cipher.postQuantum,
     };
   }
   if (kind === "telnet") {
     return {
       label: "Unencrypted",
       detail: "Telnet sends everything you type and everything the device prints in clear text. Use SSH when the device supports it.",
+      postQuantum: false,
       state: "none",
     };
   }
@@ -134,6 +184,7 @@ export function describeCipher(kind: SessionKind, cipher: SessionCipher | null):
     return {
       label: "Unencrypted",
       detail: "A raw TCP session has no encryption. Use SSH when the device supports it.",
+      postQuantum: false,
       state: "none",
     };
   }
@@ -141,6 +192,7 @@ export function describeCipher(kind: SessionKind, cipher: SessionCipher | null):
     return {
       label: "Unencrypted",
       detail: "A serial console connection has no encryption.",
+      postQuantum: false,
       state: "none",
     };
   }
