@@ -1,0 +1,62 @@
+name: CodeQL
+
+# Advanced setup for code scanning. GitHub's default setup scans every push to
+# main, develop and pre-release plus every pull request against them, which is
+# four full scan sets per promotion for a codebase whose findings are already
+# triaged. This workflow scans promotion pull requests into main and runs a
+# weekly sweep of main instead.
+#
+# Scanning main at all is what keeps the Security tab's default-branch alert
+# list (and fixed-detection) meaningful; the weekly schedule covers drift
+# between promotions. Pull requests into develop and pre-release are not
+# scanned here — add them to the branches list below if that changes.
+
+on:
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+  packages: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+          - language: javascript-typescript
+            build-mode: none
+          # Rust needs the WebKitGTK toolchain to build, which the runner does
+          # not carry; `none` is the mode default setup uses for it as well.
+          - language: rust
+            build-mode: none
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: "/language:${{ matrix.language }}"
