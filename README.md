@@ -63,7 +63,7 @@ Saving a password needs an unlocked credential store; see
 
 The **Tools** menu holds the windows described below: local shells, serial consoles, the command library, the credential vault, keyword highlighting, session logs, known hosts, import and export, terminal settings, connection defaults, and update checks.
 
-<p align="center"><img src="docs/media/tools-menu.png" alt="The Tools menu listing local shell, serial console, command window, command library, credential vault, keyword highlighting, logging, known hosts, import and export, terminal settings, connection defaults and update checks" width="880"></p>
+<p align="center"><img src="docs/media/tools-menu.png" alt="The Tools menu listing local shell, serial console, command window, command library, credential vault, keyword highlighting, logging, known hosts, import and export, terminal settings, connection defaults and update checks" width="300"></p>
 
 ### Build from source
 
@@ -114,7 +114,7 @@ platform requirements.
 
 ## Device library
 
-<p align="center"><img src="docs/media/device-library.png" alt="The device manager showing nested folders of saved devices" width="880"></p>
+<p align="center"><img src="docs/media/device-library.png" alt="The device manager showing nested folders of saved devices" width="340"></p>
 
 - **Add device** saves a named connection. Type a folder path such as
   `Lab / Switches`, or create the folder from the sidebar first.
@@ -212,7 +212,7 @@ the selected profiles and omits usernames, key paths, and jump hosts by default.
 
 ## Connection defaults
 
-<p align="center"><img src="docs/media/connection-defaults.png" alt="The connection defaults dialog with prefilled SSH options and terminal preferences" width="880"></p>
+<p align="center"><img src="docs/media/connection-defaults.png" alt="The connection defaults dialog with prefilled SSH options and terminal preferences" width="720"></p>
 
 **Tools → Connection defaults** prefills SSH options and terminal preferences in
 Quick connect and new profiles. Leave **Username** and **Port** blank to use
@@ -235,7 +235,7 @@ in the terminal.
 
 ## Sessions and workspaces
 
-<p align="center"><img src="docs/media/active-sessions.png" alt="The active sessions dialog listing open sessions with disconnect and reconnect actions" width="880"></p>
+<p align="center"><img src="docs/media/active-sessions.png" alt="The active sessions dialog listing open sessions with disconnect and reconnect actions" width="640"></p>
 
 - Right-click a tab to clone, disconnect, reconnect, rename, save, or edit the
   session. Right-click terminal output to copy, review a clipboard paste, find
@@ -279,7 +279,7 @@ The status bar shows how the session you are viewing is protected.
 
 ## Command library and button bar
 
-<p align="center"><img src="docs/media/command-library.png" alt="The command library with reusable commands organised into folders" width="880"></p>
+<p align="center"><img src="docs/media/command-library.png" alt="The command library with reusable commands organised into folders" width="780"></p>
 
 - **Tools → Command library** organizes reusable commands into folders and
   supports JSON backup and import. Right-click a saved command to review, edit,
@@ -300,9 +300,9 @@ The status bar shows how the session you are viewing is protected.
 
 ## Keyword highlighting and known hosts
 
-<p align="center"><img src="docs/media/keyword-highlighting.png" alt="The keyword highlighting dialog with named keyword sets and colour, style and regular-expression rules" width="880"></p>
+<p align="center"><img src="docs/media/keyword-highlighting.png" alt="The keyword highlighting dialog with named keyword sets and colour, style and regular-expression rules" width="720"></p>
 
-<p align="center"><img src="docs/media/known-hosts.png" alt="The known hosts dialog listing host keys with their key type and SHA-256 fingerprint, with IP addresses blurred" width="880"></p>
+<p align="center"><img src="docs/media/known-hosts.png" alt="The known hosts dialog listing host keys with their key type and SHA-256 fingerprint, with IP addresses blurred" width="780"></p>
 
 - **Tools → Keyword highlighting** keeps named keyword sets. Enabled sets colour
   matched text in every open terminal. Each rule can set a colour, bold, reverse
@@ -368,7 +368,7 @@ current OpenSSH no longer supports DSA.
 
 ## Post-quantum key exchange
 
-<p align="center"><img src="docs/media/ssh-key-exchange.png" alt="The device editor with SSH options expanded and the key exchange set to Post-quantum preferred" width="880"></p>
+<p align="center"><img src="docs/media/ssh-key-exchange.png" alt="The device editor with SSH options expanded and the key exchange set to Post-quantum preferred" width="600"></p>
 
 The OpenSSH client on this computer decides which key exchange a session can
 use. OpenSSH 9.9 and newer prefer `mlkem768x25519-sha256`, a hybrid that combines
@@ -395,7 +395,7 @@ says how the device proved its identity.
 
 ## Updates
 
-<p align="center"><img src="docs/media/updates.png" alt="The updates dialog showing the installed version and the release channel options" width="880"></p>
+<p align="center"><img src="docs/media/updates.png" alt="The updates dialog showing the installed version and the release channel options" width="720"></p>
 
 The status bar shows the installed version in the bottom-right corner. Select
 it, or use **Tools → Check for updates**, to ask GitHub for the newest published
