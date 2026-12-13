@@ -1,0 +1,17 @@
+# Repository releases
+
+Changes flow through three branches:
+
+1. Pull requests merge into `develop`.
+2. `develop` merges into `pre-release`, which publishes a release candidate (`vX.Y.Z-rc.N`) and its signed installers. When a candidate already exists, a merged commit that calls for a version bump starts a new candidate line at `rc.1`: a `feat` or breaking commit (breaking changes are still capped at a minor bump) raises the minor version, and a `fix` raises the patch version. For example, a `feat` merged on top of `v0.3.0-rc.2` publishes `v0.4.0-rc.1`, a `fix` publishes `v0.3.1-rc.1`, and a merge without a `feat`/`fix` commit only raises the candidate number (`v0.3.0-rc.3`). The stable release that later promotes the candidate keeps that version. While an open `pre-release` → `main` pull request is waiting, that merge does **not** cut a new release candidate: the pre-release build stops at the version decision, so the release being promoted stays frozen. Finish or close the release pull request to start a new candidate.
+3. `pre-release` merges into `main`, which publishes the stable release.
+
+The `develop` → `pre-release` promotion pull request gets an AI review when the `OPENROUTER_API_KEY` repository secret is set; `OPENROUTER_MODEL` (repository variable) picks the OpenRouter model and defaults to `openrouter/auto`. The review is submitted as a GitHub review: blocking findings arrive as **changes requested** and fail the required `AI review` check, so the promotion stays blocked until a newer commit is reviewed and cleaned up. Every new commit triggers a fresh review, the previous bot review is dismissed, and a commit that was already reviewed is skipped. The `pre-release` → `main` release pull request is not reviewed again, because the candidate it promotes was already reviewed on the way into `pre-release`. Set `AI_REVIEW_ENFORCE=0` (repository variable) to keep the job advisory.
+
+All three branches are protected: changes land through pull requests, commits must be signed, and force pushes are rejected. The **Branch flow** check is required, so `develop` only accepts feature branches, `pre-release` only accepts `develop`, and `main` only accepts `pre-release`. The release workflows keep the only bypass so they can commit version metadata and reset release notes.
+
+See [repository setup](.github/SETUP.md) for the version automation, the trusted-workflow policy and the release secrets.
+
+Releases also need the `TAURI_SIGNING_PRIVATE_KEY` repository secret: the updater private key that signs installers and the `latest.json` manifest. Without it the installer build fails rather than publishing an update that cannot be verified.
+
+The release workflows also need `RELEASE_SYNC_TOKEN` (a fine-grained token with write access to this repository) to push version commits, and `RELEASE_GPG_KEY` (an armored OpenPGP private key) to sign them. GitHub does not sign commits created through its REST API, so the workflows import that key, which is registered on the maintainer account, and sign locally; commits keep `github-actions[bot]` as the author and the account as committer. Use a dedicated key for this, never the maintainer's personal signing key, and rotate it by registering a new key and replacing the secret.
