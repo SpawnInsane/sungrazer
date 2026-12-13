@@ -16,6 +16,7 @@ concurrency:
 jobs:
   calculate_version:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       publish: ${{ steps.release_needed.outputs.publish }}
       new_tag: ${{ steps.calculated_version.outputs.new_tag }}
@@ -135,6 +136,7 @@ jobs:
     needs: calculate_version
     if: needs.calculate_version.outputs.publish == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -203,6 +205,9 @@ jobs:
       - prepare_version
       - build_installers
     runs-on: ubuntu-latest
+    # Beats the measured 31s while leaving room for the deliberate API
+    # retry backoffs.
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:

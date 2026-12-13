@@ -20,10 +20,22 @@ on:
 permissions:
   contents: read
 
+# A manual dispatch and a release caller must not package the same
+# release twice: the second run would overwrite the artifacts the
+# first is uploading. Queue it rather than cancelling it — a cancelled
+# packaging run leaves the caller's publish job skipped, and nothing
+# retries the candidate.
+concurrency:
+  group: build-installers-${{ inputs.release_tag || github.sha }}
+  cancel-in-progress: false
+
 jobs:
   package:
     name: Package ${{ matrix.package }}
     runs-on: ${{ matrix.runner }}
+    # A cold Tauri build measured 6m40s on macOS; 30 minutes is generous
+    # headroom while still killing a hung build.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -79,7 +91,23 @@ jobs:
           rustup default stable
           rustup target add ${{ matrix.rust_targets }}
 
-      - run: npm ci
+      # Reuse the Cargo registry and the compiled dependency artifacts
+      # between releases instead of compiling every crate cold. The
+      # action keeps dependency artifacts only, so bundle output and the
+      # updater signing key never enter the cache, and it keys on the
+      # lockfile, the toolchain, and the packaging row.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            src-tauri -> target
+          key: ${{ matrix.package }}
+          # Only a release branch may populate the cache: its entries are
+          # compiled dependency artifacts that get linked into a signed
+          # installer, so a branch that cannot publish must not seed them
+          # for the release build. Every other ref still restores.
+          save-if: ${{ github.ref == 'refs/heads/pre-release' || github.ref == 'refs/heads/main' }}
+
+      - run: npm ci --no-audit --no-fund
 
       - name: Build installer
         shell: bash

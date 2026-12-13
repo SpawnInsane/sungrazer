@@ -17,6 +17,7 @@ jobs:
   sync-version:
     if: github.head_ref == 'pre-release' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check out pull request merge
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
