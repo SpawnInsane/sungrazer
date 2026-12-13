@@ -109,9 +109,9 @@ platform requirements.
 
 ## Finding everything else
 
-The **Tools** button in the workspace header holds the windows described below: local shells, serial consoles, the command library, the credential vault, keyword highlighting, session logs, known hosts, import and export, terminal settings, connection defaults, and update checks.
+The gear button in the workspace header opens a Settings window with a scrollable list of sections and a search field pinned at the top of that list. Sections include Terminal, Connection defaults, Workspace tools, Terminal output, Command library, Keyword highlighting, Credential vault, Known hosts, Import and export, and Updates. Open the window with the gear button or **Ctrl+,**. Terminal settings apply immediately.
 
-<p align="center"><img src="docs/media/tools-menu.png" alt="The Tools button with its menu open, listing local shell, serial console, command window, command library, credential vault, keyword highlighting, logging, known hosts, import and export, terminal settings, connection defaults and update checks" width="300"></p>
+<p align="center"><img src="docs/media/settings-window.png" alt="The gear button opens the Settings window: a left rail lists settings sections, with a search field pinned at the top" width="820"></p>
 
 ## Device library
 
@@ -161,15 +161,16 @@ The **Tools** button in the workspace header holds the windows described below: 
   open.
 
 > The desktop window turns off the operating system file-drop handler so that
-> in-app drags reach the webview on Windows. Use **Tools → Import devices**
-> rather than dropping files on the window.
+> in-app drags reach the webview on Windows. Use
+> **Settings → Import and export** rather than dropping files on the window.
 
 ## Import and export devices
 
-**Tools → Import devices** reads three formats: a Switchyard JSON backup,
-CSV/TSV with a header row, and another SSH client's settings export XML.
-**Tools → Export devices** writes a JSON backup. Exports never include passwords
-or local vault references.
+- **Settings → Import and export** reads three formats: a Switchyard JSON
+  backup, CSV/TSV with a header row, and another SSH client's settings export
+  XML.
+- **Settings → Import and export** writes a JSON backup. Exports never include
+  passwords or local vault references.
 
 ### From a settings export
 
@@ -215,9 +216,9 @@ the selected profiles and omits usernames, key paths, and jump hosts by default.
 
 <p align="center"><img src="docs/media/connection-defaults.png" alt="The connection defaults dialog with prefilled SSH options and terminal preferences" width="720"></p>
 
-**Tools → Connection defaults** prefills SSH options and terminal preferences in
-Express connect and new profiles. Leave **Username** and **Port** blank to use
-OpenSSH configuration or the client defaults.
+**Settings → Connection defaults** prefills SSH options and terminal
+preferences in Express connect and new profiles. Leave **Username** and
+**Port** blank to use OpenSSH configuration or the client defaults.
 
 Profiles can specify:
 
@@ -250,15 +251,15 @@ in the terminal.
   current** captures the current sessions and layout under the selected
   snapshot name. **Open on startup** makes that snapshot take precedence over
   reopening the last saved device tabs.
-- **Tools → Terminal settings** reopens saved SSH and SFTP device tabs at
-  startup; this is off by default. Device and Express connect terminal
-  preferences can override appearance, scrollback, terminal size, and the SSH
-  `TERM` value.
+- **Settings → Terminal** reopens saved SSH and SFTP device tabs at startup;
+  this is off by default. Device and Express connect terminal preferences can
+  override appearance, scrollback, terminal size, and the SSH `TERM` value.
 - The **Command window** sends typed text or a saved command to the active
   session, the visible sessions, or every open session, and keeps a local
   history of what was sent.
-- **Tools** also opens local shells and serial consoles, searches terminal
-  output, inspects received bytes, saves transcripts, and opens a scratchpad.
+- **Settings → Workspace tools** also opens local shells, serial consoles, and
+  the scratchpad. **Settings → Terminal output** searches terminal output,
+  inspects received bytes, saves transcripts, and prints transcripts.
   The serial console needs operating-system access to the selected port.
 
 ## Terminal security badge
@@ -282,7 +283,7 @@ The status bar shows how the session you are viewing is protected.
 
 <p align="center"><img src="docs/media/command-library.png" alt="The command library with reusable commands organised into folders" width="780"></p>
 
-- **Tools → Command library** organizes reusable commands into folders and
+- **Settings → Command library** organizes reusable commands into folders and
   supports JSON backup and import. Right-click a saved command to review, edit,
   duplicate, or remove it. The composer shows the target terminal before
   sending, and multiline clipboard pastes also open a review dialog.
@@ -291,13 +292,13 @@ The status bar shows how the session you are viewing is protected.
 
 ## Logging and transcripts
 
-- **Tools → Start session log** records terminal output on demand. Select **Log
-  file** in the status bar to see its path. Logs can contain commands or
-  sensitive values echoed by the remote terminal.
-- **Tools → Print transcript** opens the active transcript as a printable page
-  in your default viewer. The page is written to a private file in the app's
-  cache folder, removed about ten minutes after it opens, and any page left from
-  an earlier run is cleared the next time you print.
+- **Settings → Terminal output → Start session log** records terminal output on
+  demand. Select **Log file** in the status bar to see its path. Logs can
+  contain commands or sensitive values echoed by the remote terminal.
+- **Settings → Terminal output → Print transcript** opens the active transcript
+  as a printable page in your default viewer. The page is written to a private
+  file in the app's cache folder, removed about ten minutes after it opens, and
+  any page left from an earlier run is cleared the next time you print.
 
 ## Keyword highlighting and known hosts
 
@@ -305,14 +306,14 @@ The status bar shows how the session you are viewing is protected.
 
 <p align="center"><img src="docs/media/known-hosts.png" alt="The known hosts dialog listing host keys with their key type and SHA-256 fingerprint, with IP addresses blurred" width="780"></p>
 
-- **Tools → Keyword highlighting** keeps named keyword sets. Enabled sets colour
-  matched text in every open terminal. Each rule can set a colour, bold, reverse
-  video, underline, blink, case sensitivity, and whether it is a regular
-  expression. **Import .ini file** reads a keyword list from a `.ini` file,
-  including its colours, styles, and regular expressions.
-- **Tools → Known hosts** lists `~/.ssh/known_hosts` with key type and SHA-256
-  fingerprint, and can remove an entry. Removal leaves an audit comment instead
-  of silently dropping the line.
+- **Settings → Keyword highlighting** keeps named keyword sets. Enabled sets
+  colour matched text in every open terminal. Each rule can set a colour, bold,
+  reverse video, underline, blink, case sensitivity, and whether it is a
+  regular expression. **Import .ini file** reads a keyword list from a `.ini`
+  file, including its colours, styles, and regular expressions.
+- **Settings → Known hosts** lists `~/.ssh/known_hosts` with key type and
+  SHA-256 fingerprint, and can remove an entry. Removal leaves an audit comment
+  instead of silently dropping the line.
 
 ## Automate logon and logging
 
@@ -343,8 +344,9 @@ them for those devices.
 
 ## Credentials
 
-Open **Tools → Credential vault**, then select a saved login in the device
-editor. A username on the saved login takes precedence over the device username.
+Open **Settings → Credential vault**, then select a saved login in the device
+editor. A username on the saved login takes precedence over the device
+username.
 Passwords are stored in the operating system credential store: an unlocked
 Secret Service on Linux, Keychain on macOS, Credential Manager on Windows.
 Device backups omit passwords and local vault references.
@@ -399,9 +401,9 @@ says how the device proved its identity.
 <p align="center"><img src="docs/media/updates.png" alt="The updates dialog showing the installed version and the release channel options" width="720"></p>
 
 The status bar shows the installed version in the bottom-right corner. Select
-it, or use **Tools → Check for updates**, to ask GitHub for the newest published
-release. **New version available** appears under the version when a newer
-release exists.
+it, or use **Settings → Updates** and select **Check now**, to ask GitHub for
+the newest published release. **New version available** appears under the
+version when a newer release exists.
 
 - Update checks contact
   `https://api.github.com/repos/SpawnInsane/switchyard-ssh/releases`. Nothing

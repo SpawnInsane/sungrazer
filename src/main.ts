@@ -24,6 +24,7 @@ import { describeUpdate, downloadProgress, notesPreview, parseUpdatePreferences,
 import versionInfo from "./version.json";
 import { buildIssueUrl, detectPlatform, type FeedbackKind } from "./feedback";
 import { bindKnownHosts } from "./known-hosts";
+import { bindSettingsWindow } from "./settings-window";
 import { defaultLogSettings } from "./desktop";
 import type { LogSettings } from "./desktop";
 import { protocolInfo } from "./protocols";
@@ -54,7 +55,7 @@ const cipherSafety = element("session-cipher-safety");
 const sessionAction = element<HTMLButtonElement>("session-action");
 const manualConnect = element<HTMLButtonElement>("manual-connect");
 const layoutPicker = element<HTMLSelectElement>("layout");
-const toolsMenu = element<HTMLDetailsElement>("tools-menu");
+const settingsButton = element<HTMLButtonElement>("open-settings");
 const manager = element<HTMLDialogElement>("session-manager");
 const findBar = element<HTMLFormElement>("find-bar");
 const findTerm = element<HTMLInputElement>("find-term");
@@ -571,7 +572,10 @@ function renderSessionStatus() {
   sessionAction.textContent = active?.state === "ended" ? "Reconnect" : "Disconnect";
   manualConnect.hidden = !active?.usingVault || active.state !== "ended";
   logToggle.disabled = active?.state !== "open" || active.logPending;
-  logToggle.textContent = active?.logging ? "Stop session log" : "Start session log";
+  const logLabel = logToggle.querySelector<HTMLElement>(".settings-launch-label");
+  const logText = active?.logging ? "Stop session log" : "Start session log";
+  if (logLabel) logLabel.textContent = logText;
+  else logToggle.textContent = logText;
   logPathButton.hidden = !active?.logPath;
   logPathButton.textContent = active?.logging ? "Recording · Log file" : "Log file";
   element<HTMLButtonElement>("export-transcript").disabled = !active;
@@ -1725,7 +1729,6 @@ importFile.addEventListener("change", async () => {
 // ---- Update checks ------------------------------------------------------
 const appVersion = versionInfo.version;
 const updatePreferences = parseUpdatePreferences(localStorage.getItem(keys.updates));
-const updateDialog = element<HTMLDialogElement>("update-dialog");
 const updateStatus = element("update-status");
 const updateResult = element("update-result");
 const updateVersion = element("update-version");
@@ -1802,13 +1805,10 @@ async function checkForUpdates(manual: boolean) {
 }
 
 function openUpdateDialog() {
-  updateDialog.showModal();
-  void checkForUpdates(false);
+  openSettings("updates");
 }
 
-for (const trigger of [appVersionButton, element<HTMLButtonElement>("check-updates")]) {
-  trigger.addEventListener("click", openUpdateDialog);
-}
+appVersionButton.addEventListener("click", openUpdateDialog);
 element("update-check").addEventListener("click", () => void checkForUpdates(true));
 updateOpenButton.addEventListener("click", async () => {
   try {
@@ -1821,7 +1821,7 @@ for (const input of [updateAuto, updatePrereleases]) {
   input.addEventListener("change", () => {
     const channelChanged = updatePrereleases.checked !== updatePreferences.prereleases;
     persistUpdatePreferences();
-    if (channelChanged && updateDialog.open) void checkForUpdates(false);
+    if (channelChanged && settingsWindow.open && settingsHandle.section === "updates") void checkForUpdates(false);
   });
 }
 
@@ -1905,20 +1905,45 @@ if (desktop.isDesktop() && updatePreferences.auto) {
   window.setTimeout(() => void checkForUpdates(false), 4_000);
 }
 
-const settingsDialog = element<HTMLDialogElement>("settings-dialog");
+const settingsWindow = element<HTMLDialogElement>("settings-window");
 const selectedTheme = element<HTMLSelectElement>("terminal-theme");
 const fontSize = element<HTMLInputElement>("terminal-font-size");
 const scrollback = element<HTMLInputElement>("terminal-scrollback");
 const reopenDevices = element<HTMLInputElement>("reopen-devices");
-element("terminal-settings").addEventListener("click", () => {
+
+function clampSetting(value: number, fallback: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function refreshTerminalSettings(): void {
   selectedTheme.value = settings.theme;
   fontSize.value = String(settings.fontSize);
   scrollback.value = String(settings.scrollback);
   reopenDevices.checked = Boolean(settings.reopenDevices);
-  settingsDialog.showModal();
-});
+}
 
-function updateTerminalSettings() {
+function applyTerminalSettings(): void {
+  settings = {
+    theme: selectedTheme.value as TerminalSettings["theme"],
+    fontSize: clampSetting(fontSize.valueAsNumber, settings.fontSize, 10, 32),
+    scrollback: clampSetting(scrollback.valueAsNumber, settings.scrollback, 100, 128000),
+    reopenDevices: reopenDevices.checked,
+  };
+  fontSize.value = String(settings.fontSize);
+  scrollback.value = String(settings.scrollback);
+  localStorage.setItem(keys.settings, JSON.stringify(settings));
+  if (settings.reopenDevices) rememberOpenDevices();
+  else localStorage.removeItem(keys.reopen);
+  updateTerminalSettings();
+}
+
+// Terminal settings apply as soon as each control changes; there is no Apply button.
+for (const input of [selectedTheme, fontSize, scrollback, reopenDevices]) {
+  input.addEventListener("change", applyTerminalSettings);
+}
+
+function updateTerminalSettings(): void {
   for (const { terminal, endpoint } of sessions) {
     terminal.options = terminalOptions(endpoint);
   }
@@ -1929,18 +1954,25 @@ systemTheme.addEventListener("change", () => {
     updateTerminalSettings();
   }
 });
-element("terminal-settings-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  settings = {
-    theme: selectedTheme.value as TerminalSettings["theme"], fontSize: fontSize.valueAsNumber,
-    scrollback: scrollback.valueAsNumber, reopenDevices: reopenDevices.checked,
-  };
-  localStorage.setItem(keys.settings, JSON.stringify(settings));
-  if (settings.reopenDevices) rememberOpenDevices();
-  else localStorage.removeItem(keys.reopen);
-  settingsDialog.close();
-  updateTerminalSettings();
+
+const settingsHandle = bindSettingsWindow({
+  dialog: settingsWindow,
+  rail: element("settings-sections"),
+  panes: element("settings-panes"),
+  search: element<HTMLInputElement>("settings-search"),
+  clear: element<HTMLButtonElement>("settings-search-clear"),
+  empty: element("settings-no-results"),
+  versionLabel: element("settings-version"),
+  version: versionInfo.version,
+  onOpen: (sectionId) => {
+    refreshTerminalSettings();
+    if (sectionId === "updates") void checkForUpdates(false);
+  },
 });
+
+function openSettings(sectionId?: string): void {
+  settingsHandle.open(sectionId);
+}
 
 const notesText = element<HTMLTextAreaElement>("notes-text");
 element("open-notes").addEventListener("click", () => {
@@ -2021,17 +2053,15 @@ element("terminal-hex").addEventListener("click", () => {
 });
 hexDialog.addEventListener("close", () => { hexSession = null; });
 
-toolsMenu.addEventListener("click", (event) => {
-  if (event.target instanceof HTMLButtonElement) toolsMenu.open = false;
-});
-document.addEventListener("click", (event) => {
-  if (event.target instanceof Node && !toolsMenu.contains(event.target)) toolsMenu.open = false;
-});
+settingsButton.addEventListener("click", () => openSettings());
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-dismiss]")) {
   button.addEventListener("click", () => element<HTMLDialogElement>(button.dataset.dismiss!).close());
 }
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && toolsMenu.open) toolsMenu.open = false;
+  if ((event.ctrlKey || event.metaKey) && event.key === "," && !document.querySelector("dialog[open]")) {
+    event.preventDefault();
+    openSettings();
+  }
   if (((event.ctrlKey && event.shiftKey) || event.metaKey) && event.key.toLowerCase() === "f" && active
     && !document.querySelector("dialog[open]")) {
     event.preventDefault();

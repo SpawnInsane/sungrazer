@@ -64,30 +64,8 @@
               </select>
             </label>
             <button class="button secondary" id="manage-sessions" type="button">Active sessions</button>
-            <details id="tools-menu" class="tools-menu">
-              <summary class="button secondary">Tools</summary>
-              <div class="tools-popover">
-                <button type="button" id="local-shell">Local shell</button>
-                <button type="button" id="serial-console">Serial console</button>
-                <button type="button" id="command-window" aria-pressed="false">Command window</button>
-                <button type="button" id="terminal-find">Find in terminal</button>
-                <button type="button" id="terminal-hex">Inspect received bytes</button>
-                <button type="button" id="compose-terminal">Compose input</button>
-                <button type="button" id="command-library">Command library</button>
-                <button type="button" id="credential-vault">Credential vault</button>
-                <button type="button" id="keywords-tool">Keyword highlighting</button>
-                <button type="button" id="session-logging">Start session log</button>
-                <button type="button" id="export-transcript">Save transcript</button>
-                <button type="button" id="print-transcript">Print transcript</button>
-                <button type="button" id="known-hosts">Known hosts</button>
-                <button type="button" id="import-devices">Import devices</button>
-                <button type="button" id="export-devices">Export devices</button>
-                <button type="button" id="terminal-settings">Terminal settings</button>
-                <button type="button" id="connection-defaults">Connection defaults</button>
-                <button type="button" id="check-updates">Check for updates</button>
-                <button type="button" id="open-notes">Scratchpad</button>
-              </div>
-            </details>
+            <button type="button" class="icon-button settings-button" id="open-settings" title="Settings (Ctrl+,)" aria-label="Settings" aria-haspopup="dialog" data-icon="gear"></button>
+
           </div>
         </header>
         <div class="tab-bar" id="tab-bar" hidden>
@@ -446,48 +424,220 @@
         <p class="form-error" id="workspace-error" role="alert" hidden></p>
       </div>
     </dialog>
-    <dialog id="settings-dialog" aria-labelledby="settings-title">
-      <form id="terminal-settings-form">
-        <header class="dialog-header"><h2 id="settings-title">Terminal settings</h2></header>
-        <div class="dialog-fields">
-          <label>Color scheme
-            <select name="theme" id="terminal-theme"><option value="dark">Switchyard dark</option><option value="light">Light</option><option value="solarized">Solarized dark</option><option value="system">Follow system</option></select>
-          </label>
-          <div class="field-row">
-            <label>Font size<input name="fontSize" id="terminal-font-size" type="number" min="10" max="32" required></label>
-            <label>Scrollback lines<input name="scrollback" id="terminal-scrollback" type="number" min="100" max="128000" required></label>
+    <dialog id="settings-window" class="settings-window" aria-labelledby="settings-window-title">
+      <div class="settings-shell">
+        <header class="settings-window-header">
+          <h2 id="settings-window-title">Settings</h2>
+          <span class="settings-version" id="settings-version"></span>
+          <button type="button" class="icon-button" data-dismiss="settings-window" aria-label="Close settings" data-icon="close"></button>
+        </header>
+        <div class="settings-window-body">
+          <aside class="settings-rail">
+            <div class="settings-search">
+              <span class="settings-search-icon" data-icon="search"></span>
+              <input id="settings-search" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false">
+              <button type="button" class="icon-button settings-search-clear" id="settings-search-clear" aria-label="Clear settings search" data-icon="close" hidden></button>
+            </div>
+            <nav id="settings-sections" class="settings-sections" aria-label="Settings sections"></nav>
+            <p class="settings-no-results" id="settings-no-results" role="status" hidden>No settings match that search.</p>
+          </aside>
+          <div id="settings-panes" class="settings-panes">
+            <section class="settings-pane" id="settings-pane-terminal" data-settings-pane="terminal" aria-labelledby="settings-pane-terminal-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-terminal-title">Terminal</h3>
+                <p class="settings-pane-hint">Colour scheme, font size, scrollback, and startup behaviour for every session.</p>
+              </header>
+              <div class="settings-pane-body">
+                <label class="settings-field">Colour scheme
+                  <select id="terminal-theme"><option value="dark">Switchyard dark</option><option value="light">Light</option><option value="solarized">Solarized dark</option><option value="system">Follow system</option></select>
+                </label>
+                <div class="settings-field-row">
+                  <label class="settings-field">Font size<input id="terminal-font-size" type="number" min="10" max="32" required></label>
+                  <label class="settings-field">Scrollback lines<input id="terminal-scrollback" type="number" min="100" max="128000" required></label>
+                </div>
+                <label class="settings-check"><input type="checkbox" id="reopen-devices"> Reconnect to open saved device tabs on startup</label>
+                <p class="settings-note">Changes apply immediately. A saved device can override these values with its own terminal preferences.</p>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-connection" data-settings-pane="connection" aria-labelledby="settings-pane-connection-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-connection-title">Connection defaults</h3>
+                <p class="settings-pane-hint">Prefill SSH options and terminal preferences for new devices.</p>
+              </header>
+              <div class="settings-pane-body">
+                <button type="button" class="settings-launch" id="connection-defaults">
+                  <span class="settings-launch-label">Edit connection defaults</span>
+                  <span class="settings-launch-hint">Username, port, SSH options, terminal preferences, and logon actions applied to a new device or Express connect.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+                <p class="settings-note">Saved devices keep their own values; defaults only seed new connections.</p>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-workspace-tools" data-settings-pane="workspace-tools" aria-labelledby="settings-pane-workspace-tools-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-workspace-tools-title">Workspace tools</h3>
+                <p class="settings-pane-hint">Local shells, serial consoles, command input, and the scratchpad.</p>
+              </header>
+              <div class="settings-pane-body">
+                <button type="button" class="settings-launch" id="local-shell">
+                  <span class="settings-launch-label">Local shell</span>
+                  <span class="settings-launch-hint">Open a shell on this computer in a new tab.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+                <button type="button" class="settings-launch" id="serial-console">
+                  <span class="settings-launch-label">Serial console</span>
+                  <span class="settings-launch-hint">Connect to a serial port with configurable baud, data bits, parity, and flow control.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+                <button type="button" class="settings-launch" id="compose-terminal">
+                  <span class="settings-launch-label">Compose input</span>
+                  <span class="settings-launch-hint">Review multiline input before sending it to the active session.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+                <button type="button" class="settings-launch" id="command-window" aria-pressed="false">
+                  <span class="settings-launch-label">Command window</span>
+                  <span class="settings-launch-hint">Send typed commands to the active session, the visible sessions, or every open session.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+                <button type="button" class="settings-launch" id="open-notes">
+                  <span class="settings-launch-label">Scratchpad</span>
+                  <span class="settings-launch-hint">Keep workspace notes that stay with the app.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-terminal-output" data-settings-pane="terminal-output" aria-labelledby="settings-pane-terminal-output-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-terminal-output-title">Terminal output</h3>
+                <p class="settings-pane-hint">Search, inspect, log, save, and print the active session.</p>
+              </header>
+              <div class="settings-pane-body">
+                <button type="button" class="settings-launch" id="terminal-find">
+                  <span class="settings-launch-label">Find in terminal</span>
+                  <span class="settings-launch-hint">Search the active terminal from the find bar above the workspace.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+                <button type="button" class="settings-launch" id="terminal-hex">
+                  <span class="settings-launch-label">Inspect received bytes</span>
+                  <span class="settings-launch-hint">Show a hex dump of the bytes the active session has received.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+                <button type="button" class="settings-launch" id="session-logging">
+                  <span class="settings-launch-label">Session log</span>
+                  <span class="settings-launch-hint">Start or stop recording the active session to a log file.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+                <button type="button" class="settings-launch" id="export-transcript">
+                  <span class="settings-launch-label">Save transcript</span>
+                  <span class="settings-launch-hint">Write the active transcript to a file.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+                <button type="button" class="settings-launch" id="print-transcript">
+                  <span class="settings-launch-label">Print transcript</span>
+                  <span class="settings-launch-hint">Open the active transcript as a printable page.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+                <p class="settings-note">These act on the active session and are unavailable while none is open.</p>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-commands" data-settings-pane="commands" aria-labelledby="settings-pane-commands-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-commands-title">Command library</h3>
+                <p class="settings-pane-hint">Reusable commands, grouped into folders and shared between sessions.</p>
+              </header>
+              <div class="settings-pane-body">
+                <button type="button" class="settings-launch" id="command-library">
+                  <span class="settings-launch-label">Open command library</span>
+                  <span class="settings-launch-hint">Create, edit, import, and export saved commands.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+                <p class="settings-note">Saved commands are stored on this device. Passwords belong in the terminal prompt, not in a command.</p>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-keywords" data-settings-pane="keywords" aria-labelledby="settings-pane-keywords-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-keywords-title">Keyword highlighting</h3>
+                <p class="settings-pane-hint">Named keyword sets that colour matching terminal output.</p>
+              </header>
+              <div class="settings-pane-body">
+                <button type="button" class="settings-launch" id="keywords-tool">
+                  <span class="settings-launch-label">Open keyword sets</span>
+                  <span class="settings-launch-hint">Add, enable, and import keyword sets, including SecureCRT-style INI files.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-vault" data-settings-pane="vault" aria-labelledby="settings-pane-vault-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-vault-title">Credential vault</h3>
+                <p class="settings-pane-hint">Saved logins used by devices and Express connect.</p>
+              </header>
+              <div class="settings-pane-body">
+                <button type="button" class="settings-launch" id="credential-vault">
+                  <span class="settings-launch-label">Open credential vault</span>
+                  <span class="settings-launch-hint">Add, review, and remove saved logins. Logins imported with a session stay with that session and are not listed here.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-known-hosts" data-settings-pane="known-hosts" aria-labelledby="settings-pane-known-hosts-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-known-hosts-title">Known hosts</h3>
+                <p class="settings-pane-hint">Review and remove entries from the OpenSSH known_hosts file.</p>
+              </header>
+              <div class="settings-pane-body">
+                <button type="button" class="settings-launch" id="known-hosts">
+                  <span class="settings-launch-label">Manage known hosts</span>
+                  <span class="settings-launch-hint">Filter by host, key type, or fingerprint. Removing an entry leaves a comment so the change stays auditable.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-transfer" data-settings-pane="transfer" aria-labelledby="settings-pane-transfer-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-transfer-title">Import and export</h3>
+                <p class="settings-pane-hint">Move saved devices between Switchyard SSH and other tools.</p>
+              </header>
+              <div class="settings-pane-body">
+                <button type="button" class="settings-launch" id="import-devices">
+                  <span class="settings-launch-label">Import devices</span>
+                  <span class="settings-launch-hint">Read a Switchyard JSON backup, a CSV or TSV file, or another client's export.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+                <button type="button" class="settings-launch" id="export-devices">
+                  <span class="settings-launch-label">Export devices</span>
+                  <span class="settings-launch-hint">Write a JSON backup, optionally protected by a passphrase. Passwords are never included.</span>
+                  <span class="settings-launch-open" aria-hidden="true">Open</span>
+                </button>
+              </div>
+            </section>
+            <section class="settings-pane" id="settings-pane-updates" data-settings-pane="updates" aria-labelledby="settings-pane-updates-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-updates-title">Updates</h3>
+                <p class="settings-pane-hint">Check GitHub for new releases and choose which channels to follow.</p>
+              </header>
+              <div class="settings-pane-body">
+                <p class="update-current" id="update-current"></p>
+                <div class="inline-controls">
+                  <button type="button" class="button secondary" id="update-check">Check now</button>
+                  <span id="update-status" role="status"></span>
+                </div>
+                <div id="update-result" hidden>
+                  <h4 class="update-version" id="update-version"></h4>
+                  <p class="update-current" id="update-published"></p>
+                  <pre class="update-notes" id="update-notes"></pre>
+                </div>
+                <label class="settings-check"><input type="checkbox" id="update-auto"> Check for updates when Switchyard SSH starts</label>
+                <label class="settings-check"><input type="checkbox" id="update-prereleases"> Include pre-release and release-candidate versions</label>
+                <div class="inline-controls">
+                  <button type="button" class="button secondary" id="update-open" disabled>Release page</button>
+                  <button type="button" class="button primary" id="update-install" disabled>Install update</button>
+                </div>
+              </div>
+            </section>
           </div>
-          <label><input type="checkbox" id="reopen-devices"> Reconnect to open saved device tabs on startup</label>
         </div>
-        <footer class="dialog-footer"><div class="dialog-actions">
-          <button type="button" class="button secondary" data-dismiss="settings-dialog">Cancel</button>
-          <button type="submit" class="button primary">Apply</button>
-        </div></footer>
-      </form>
-    </dialog>
-    <dialog id="update-dialog" aria-labelledby="update-title">
-      <header class="dialog-header"><h2 id="update-title">Updates</h2>
-        <button type="button" class="icon-button" data-dismiss="update-dialog" aria-label="Close updates" data-icon="close"></button>
-      </header>
-      <div class="dialog-fields">
-        <p class="update-current" id="update-current"></p>
-        <div class="inline-controls">
-          <button type="button" class="button secondary" id="update-check">Check now</button>
-          <span id="update-status" role="status"></span>
-        </div>
-        <div id="update-result" hidden>
-          <h3 id="update-version"></h3>
-          <p class="update-current" id="update-published"></p>
-          <pre class="update-notes" id="update-notes"></pre>
-        </div>
-        <label><input type="checkbox" id="update-auto"> Check for updates when Switchyard SSH starts</label>
-        <label><input type="checkbox" id="update-prereleases"> Include pre-release and release-candidate versions</label>
       </div>
-      <footer class="dialog-footer"><div class="dialog-actions">
-        <button type="button" class="button secondary" data-dismiss="update-dialog">Close</button>
-        <button type="button" class="button secondary" id="update-open" disabled>Release page</button>
-        <button type="button" class="button primary" id="update-install" disabled>Install update</button>
-      </div></footer>
     </dialog>
     <dialog id="update-install-dialog" aria-labelledby="update-install-title">
       <header class="dialog-header"><h2 id="update-install-title">Install update</h2></header>

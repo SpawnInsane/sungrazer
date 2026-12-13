@@ -1,0 +1,167 @@
+import { describe, it, expect } from "vitest";
+import { settingsSections, settingsLastSectionKey, filterSettings } from "./settings-window";
+import indexHtml from "../index.html?raw";
+
+const paneIds = new Set<string>();
+const idSet = new Set<string>();
+const paneRegex = /data-settings-pane=["']([^"']+)["']/g;
+let paneMatch;
+while ((paneMatch = paneRegex.exec(indexHtml)) !== null) {
+  paneIds.add(paneMatch[1]);
+}
+const idRegex = /id=["']([^"']+)["']/g;
+let idMatch;
+while ((idMatch = idRegex.exec(indexHtml)) !== null) {
+  idSet.add(idMatch[1]);
+}
+
+describe("Settings registry integrity", () => {
+  it("section ids are unique", () => {
+    const ids = settingsSections.map(s => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("section ids match pane markup", () => {
+    for (const section of settingsSections) {
+      expect(paneIds.has(section.id)).toBe(true);
+    }
+  });
+
+  it("each section has required fields", () => {
+    for (const section of settingsSections) {
+      expect(section.label).not.toBe("");
+      expect(section.group).not.toBe("");
+      expect(section.hint).not.toBe("");
+      expect(Array.isArray(section.items)).toBe(true);
+      expect(section.items.length).toBeGreaterThan(0);
+      for (const item of section.items) {
+        expect(item.label).not.toBe("");
+        expect(item.anchor).not.toBe("");
+      }
+    }
+  });
+
+  it("every anchor exists as an id in index.html", () => {
+    for (const section of settingsSections) {
+      for (const item of section.items) {
+        expect(idSet.has(item.anchor)).toBe(true);
+      }
+    }
+  });
+
+  it("no anchor appears in two sections", () => {
+    const anchorMap = new Map<string, string[]>();
+    for (const section of settingsSections) {
+      for (const item of section.items) {
+        const anchors = anchorMap.get(item.anchor) ?? [];
+        anchors.push(section.id);
+        anchorMap.set(item.anchor, anchors);
+      }
+    }
+    for (const sections of anchorMap.values()) {
+      expect(sections.length).toBe(1);
+    }
+  });
+
+  it("registry covers ten expected section ids", () => {
+    const expectedIds = ["terminal", "connection", "workspace-tools", "terminal-output", "commands", "keywords", "vault", "known-hosts", "transfer", "updates"];
+    for (const id of expectedIds) {
+      expect(settingsSections.some(s => s.id === id)).toBe(true);
+    }
+  });
+
+  it("registry still exposes older element ids as anchors", () => {
+    const olderIds = [
+      "local-shell","serial-console","command-window","terminal-find","terminal-hex","compose-terminal",
+      "command-library","credential-vault","keywords-tool","session-logging","export-transcript","print-transcript",
+      "known-hosts","import-devices","export-devices","connection-defaults","open-notes","terminal-theme","terminal-font-size",
+      "terminal-scrollback","reopen-devices","update-check","update-auto","update-prereleases"
+    ];
+    const allAnchors = new Set<string>();
+    for (const section of settingsSections) {
+      for (const item of section.items) {
+        allAnchors.add(item.anchor);
+      }
+    }
+    for (const id of olderIds) {
+      expect(allAnchors.has(id)).toBe(true);
+    }
+  });
+
+  it("section id type is a stable string", () => {
+    for (const section of settingsSections) {
+      expect(typeof section.id).toBe("string");
+      expect(section.id.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps the persisted last-section storage key stable", () => {
+    // Renaming this would silently drop the section a user last had open.
+    expect(settingsLastSectionKey).toBe("switchyard.settings.section");
+  });
+});
+
+describe("filterSettings", () => {
+  it("empty or whitespace-only query returns all sections with empty items", () => {
+    const result = filterSettings("");
+    expect(result).toHaveLength(settingsSections.length);
+    for (const entry of result) {
+      expect(entry.items).toHaveLength(0);
+    }
+  });
+
+  it("single-token query matches section labels case-insensitively", () => {
+    const result = filterSettings("terminal");
+    expect(result.some(entry => entry.section.id === "terminal")).toBe(true);
+    const terminalEntry = result.find(entry => entry.section.id === "terminal");
+    expect(terminalEntry).not.toBeUndefined();
+    // sectionMatch = true, but items still lists matching rows (all rows match because section.label is in itemWords)
+    expect(terminalEntry!.items.length).toBeGreaterThan(0);
+  });
+
+  it("query matching only a row returns that section with exactly the matching rows", () => {
+    const result = filterSettings("font");
+    expect(result).toHaveLength(1);
+    const section = result[0];
+    expect(section.section.id).toBe("terminal");
+    expect(section.items.find(item => item.anchor === "terminal-font-size")).not.toBeUndefined();
+    expect(section.items.filter(item => item.anchor === "terminal-font-size")).toHaveLength(1);
+  });
+
+  it("multi-token query requires every token to match", () => {
+    const result = filterSettings("scrollback lines");
+    expect(result).toHaveLength(1);
+    const section = result[0];
+    expect(section.section.id).toBe("terminal");
+    expect(section.items.find(item => item.anchor === "terminal-scrollback")).not.toBeUndefined();
+  });
+
+  it("query matching terms works", () => {
+    const fingerprintResult = filterSettings("fingerprint");
+    expect(fingerprintResult).toHaveLength(1);
+    expect(fingerprintResult[0].section.id).toBe("known-hosts");
+  });
+
+  it("query matching passphrase works", () => {
+    const passphraseResult = filterSettings("passphrase");
+    expect(passphraseResult).toHaveLength(1);
+    expect(passphraseResult[0].section.id).toBe("transfer");
+  });
+
+  it("unmatchable query returns empty array", () => {
+    const result = filterSettings("xyz123");
+    expect(result).toHaveLength(0);
+  });
+
+  it("filterSettings does not mutate settingsSections", () => {
+    const original = settingsSections.map(s => s.id);
+    const result = filterSettings("font");
+    expect(settingsSections.map(s => s.id)).toEqual(original);
+  });
+
+  it("results preserve registry order", () => {
+    const resultIds = filterSettings("terminal").map(entry => entry.section.id);
+    const registryOrder = settingsSections.map(s => s.id).filter(id => resultIds.includes(id));
+    expect(resultIds).toEqual(registryOrder);
+  });
+});
