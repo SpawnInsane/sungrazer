@@ -14,7 +14,9 @@
 body { margin: 0; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
-button:disabled { cursor: wait; opacity: .62; }
+/* Unavailable controls read as unavailable. The busy cursor belongs to a
+   button whose own action is in flight, not to every disabled one. */
+button:disabled { cursor: default; opacity: .62; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
