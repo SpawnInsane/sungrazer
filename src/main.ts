@@ -59,6 +59,7 @@ const sessionAction = element<HTMLButtonElement>("session-action");
 const manualConnect = element<HTMLButtonElement>("manual-connect");
 const layoutPicker = element<HTMLSelectElement>("layout");
 const settingsButton = element<HTMLButtonElement>("open-settings");
+const toolsMenu = element<HTMLDetailsElement>("tools-menu");
 const manager = element<HTMLDialogElement>("session-manager");
 const findBar = element<HTMLFormElement>("find-bar");
 const findTerm = element<HTMLInputElement>("find-term");
@@ -601,10 +602,7 @@ function renderSessionStatus() {
   sessionAction.textContent = active?.state === "ended" ? "Reconnect" : "Disconnect";
   manualConnect.hidden = !active?.usingVault || active.state !== "ended";
   logToggle.disabled = active?.state !== "open" || active.logPending;
-  const logLabel = logToggle.querySelector<HTMLElement>(".settings-launch-label");
-  const logText = active?.logging ? "Stop session log" : "Start session log";
-  if (logLabel) logLabel.textContent = logText;
-  else logToggle.textContent = logText;
+  logToggle.textContent = active?.logging ? "Stop session log" : "Start session log";
   logPathButton.hidden = !active?.logPath;
   logPathButton.textContent = active?.logging ? "Recording · Log file" : "Log file";
   element<HTMLButtonElement>("export-transcript").disabled = !active;
@@ -2095,10 +2093,17 @@ element("terminal-hex").addEventListener("click", () => {
 hexDialog.addEventListener("close", () => { hexSession = null; });
 
 settingsButton.addEventListener("click", () => openSettings());
+toolsMenu.addEventListener("click", (event) => {
+  if (event.target instanceof HTMLButtonElement) toolsMenu.open = false;
+});
+document.addEventListener("click", (event) => {
+  if (event.target instanceof Node && !toolsMenu.contains(event.target)) toolsMenu.open = false;
+});
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-dismiss]")) {
   button.addEventListener("click", () => element<HTMLDialogElement>(button.dataset.dismiss!).close());
 }
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && toolsMenu.open) toolsMenu.open = false;
   if ((event.ctrlKey || event.metaKey) && event.key === "," && !document.querySelector("dialog[open]")) {
     event.preventDefault();
     openSettings();

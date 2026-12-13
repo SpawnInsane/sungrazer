@@ -63,19 +63,19 @@ describe("Settings registry integrity", () => {
     }
   });
 
-  it("registry covers ten expected section ids", () => {
-    const expectedIds = ["terminal", "connection", "workspace-tools", "terminal-output", "commands", "keywords", "vault", "known-hosts", "transfer", "updates"];
+  it("registry covers eight expected section ids", () => {
+    const expectedIds = ["terminal", "connection", "commands", "keywords", "vault", "known-hosts", "transfer", "updates"];
     for (const id of expectedIds) {
       expect(settingsSections.some(s => s.id === id)).toBe(true);
     }
   });
 
-  it("registry anchors the controls the library panes moved inline", () => {
-    const olderIds = [
-      "local-shell","serial-console","command-window","terminal-find","terminal-hex","compose-terminal",
-      "saved-commands","vault-entries","keyword-sets","known-hosts-list","session-logging","export-transcript","print-transcript",
-      "import-devices","export-devices","connection-options","device-terminal-options","dialog-submit","reset-connection-defaults","terminal-theme","terminal-font-size",
-      "terminal-scrollback","reopen-devices","update-check","update-auto","update-prereleases"
+  it("registry anchors the controls the settings panes own", () => {
+    const settingsIds = [
+      "terminal-theme","terminal-font-size","terminal-scrollback","reopen-devices",
+      "connection-options","device-terminal-options","dialog-submit","reset-connection-defaults",
+      "saved-commands","command-filter","new-command","keyword-sets","vault-entries","known-hosts-list",
+      "import-devices","export-devices","update-check","update-auto","update-prereleases"
     ];
     const allAnchors = new Set<string>();
     for (const section of settingsSections) {
@@ -83,7 +83,7 @@ describe("Settings registry integrity", () => {
         allAnchors.add(item.anchor);
       }
     }
-    for (const id of olderIds) {
+    for (const id of settingsIds) {
       expect(allAnchors.has(id)).toBe(true);
     }
   });

@@ -109,7 +109,15 @@ platform requirements.
 
 ## Finding everything else
 
-The gear button in the workspace header opens a Settings window with a scrollable list of sections and a search field pinned at the top of that list. Sections include Terminal, Connection defaults, Workspace tools, Terminal output, Command library, Keyword highlighting, Credential vault, Known hosts, Import and export, and Updates. Open the window with the gear button or **Ctrl+,**. Terminal settings apply immediately.
+The workspace header carries a **gear** button, a **Tools** menu, and a **Find**
+button. The gear opens a Settings window with a scrollable list of sections and a
+search field pinned at the top of that list; the sections are Terminal,
+Connection defaults, Command library, Keyword highlighting, Credential vault,
+Known hosts, Import and export, and Updates. Open it with the gear button or
+**Ctrl+,**; terminal settings apply immediately. **Tools** holds the actions that
+work on the current workspace: local shells, serial consoles, the command
+window, the byte inspector, the input composer, session logs, transcripts, and
+the scratchpad. **Find**, or **Ctrl+Shift+F**, opens the terminal search bar.
 
 <p align="center"><img src="docs/media/settings-window.png" alt="The gear button opens the Settings window: a left rail lists settings sections, with a search field pinned at the top" width="820"></p>
 
@@ -257,10 +265,10 @@ in the terminal.
 - The **Command window** sends typed text or a saved command to the active
   session, the visible sessions, or every open session, and keeps a local
   history of what was sent.
-- **Settings → Workspace tools** also opens local shells, serial consoles, and
-  the scratchpad. **Settings → Terminal output** searches terminal output,
-  inspects received bytes, saves transcripts, and prints transcripts.
-  The serial console needs operating-system access to the selected port.
+- **Tools** opens local shells, serial consoles, the byte inspector, and the
+  scratchpad, and starts session logs. **Find**, beside it, searches terminal
+  output. The serial console needs operating-system access to the selected
+  port.
 
 ## Terminal security badge
 
@@ -292,13 +300,13 @@ The status bar shows how the session you are viewing is protected.
 
 ## Logging and transcripts
 
-- **Settings → Terminal output → Start session log** records terminal output on
-  demand. Select **Log file** in the status bar to see its path. Logs can
-  contain commands or sensitive values echoed by the remote terminal.
-- **Settings → Terminal output → Print transcript** opens the active transcript
-  as a printable page in your default viewer. The page is written to a private
-  file in the app's cache folder, removed about ten minutes after it opens, and
-  any page left from an earlier run is cleared the next time you print.
+- **Tools → Start session log** records terminal output on demand. Select
+  **Log file** in the status bar to see its path. Logs can contain commands or
+  sensitive values echoed by the remote terminal.
+- **Tools → Print transcript** opens the active transcript as a printable page
+  in your default viewer. The page is written to a private file in the app's
+  cache folder, removed about ten minutes after it opens, and any page left from
+  an earlier run is cleared the next time you print.
 
 ## Keyword highlighting and known hosts
 

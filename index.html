@@ -64,6 +64,21 @@
               </select>
             </label>
             <button class="button secondary" id="manage-sessions" type="button">Active sessions</button>
+            <button type="button" class="icon-button" id="terminal-find" title="Find in terminal (Ctrl+Shift+F)" aria-label="Find in terminal" data-icon="search"></button>
+            <details id="tools-menu" class="tools-menu">
+              <summary class="button secondary">Tools</summary>
+              <div class="tools-popover">
+                <button type="button" id="local-shell">Local shell</button>
+                <button type="button" id="serial-console">Serial console</button>
+                <button type="button" id="command-window" aria-pressed="false">Command window</button>
+                <button type="button" id="terminal-hex">Inspect received bytes</button>
+                <button type="button" id="compose-terminal">Compose input</button>
+                <button type="button" id="session-logging">Start session log</button>
+                <button type="button" id="export-transcript">Save transcript</button>
+                <button type="button" id="print-transcript">Print transcript</button>
+                <button type="button" id="open-notes">Scratchpad</button>
+              </div>
+            </details>
             <button type="button" class="icon-button settings-button" id="open-settings" title="Settings (Ctrl+,)" aria-label="Settings" aria-haspopup="dialog" data-icon="gear"></button>
 
           </div>
@@ -457,73 +472,6 @@
               </form>
                 </div>
                 <p class="settings-note">Saved devices keep their own values; defaults only seed new connections.</p>
-              </div>
-            </section>
-            <section class="settings-pane" id="settings-pane-workspace-tools" data-settings-pane="workspace-tools" aria-labelledby="settings-pane-workspace-tools-title">
-              <header class="settings-pane-header">
-                <h3 id="settings-pane-workspace-tools-title">Workspace tools</h3>
-                <p class="settings-pane-hint">Local shells, serial consoles, command input, and the scratchpad.</p>
-              </header>
-              <div class="settings-pane-body">
-                <button type="button" class="settings-launch" data-settings-dismiss id="local-shell">
-                  <span class="settings-launch-label">Local shell</span>
-                  <span class="settings-launch-hint">Open a shell on this computer in a new tab.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
-                <button type="button" class="settings-launch" id="serial-console">
-                  <span class="settings-launch-label">Serial console</span>
-                  <span class="settings-launch-hint">Connect to a serial port with configurable baud, data bits, parity, and flow control.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
-                <button type="button" class="settings-launch" id="compose-terminal">
-                  <span class="settings-launch-label">Compose input</span>
-                  <span class="settings-launch-hint">Review multiline input before sending it to the active session.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
-                <button type="button" class="settings-launch" data-settings-dismiss id="command-window" aria-pressed="false">
-                  <span class="settings-launch-label">Command window</span>
-                  <span class="settings-launch-hint">Send typed commands to the active session, the visible sessions, or every open session.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
-                <button type="button" class="settings-launch" id="open-notes">
-                  <span class="settings-launch-label">Scratchpad</span>
-                  <span class="settings-launch-hint">Keep workspace notes that stay with the app.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
-              </div>
-            </section>
-            <section class="settings-pane" id="settings-pane-terminal-output" data-settings-pane="terminal-output" aria-labelledby="settings-pane-terminal-output-title">
-              <header class="settings-pane-header">
-                <h3 id="settings-pane-terminal-output-title">Terminal output</h3>
-                <p class="settings-pane-hint">Search, inspect, log, save, and print the active session.</p>
-              </header>
-              <div class="settings-pane-body">
-                <button type="button" class="settings-launch" data-settings-dismiss id="terminal-find">
-                  <span class="settings-launch-label">Find in terminal</span>
-                  <span class="settings-launch-hint">Search the active terminal from the find bar above the workspace.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
-                <button type="button" class="settings-launch" id="terminal-hex">
-                  <span class="settings-launch-label">Inspect received bytes</span>
-                  <span class="settings-launch-hint">Show a hex dump of the bytes the active session has received.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
-                <button type="button" class="settings-launch" data-settings-dismiss id="session-logging">
-                  <span class="settings-launch-label">Session log</span>
-                  <span class="settings-launch-hint">Start or stop recording the active session to a log file.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
-                <button type="button" class="settings-launch" data-settings-dismiss id="export-transcript">
-                  <span class="settings-launch-label">Save transcript</span>
-                  <span class="settings-launch-hint">Write the active transcript to a file.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
-                <button type="button" class="settings-launch" data-settings-dismiss id="print-transcript">
-                  <span class="settings-launch-label">Print transcript</span>
-                  <span class="settings-launch-hint">Open the active transcript as a printable page.</span>
-                  <span class="settings-launch-open" aria-hidden="true">Open</span>
-                </button>
-                <p class="settings-note">These act on the active session and are unavailable while none is open.</p>
               </div>
             </section>
             <section class="settings-pane" id="settings-pane-commands" data-settings-pane="commands" aria-labelledby="settings-pane-commands-title">

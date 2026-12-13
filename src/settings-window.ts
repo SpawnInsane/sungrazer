@@ -60,36 +60,6 @@ export const settingsSections: SettingsSection[] = [
     ],
   },
   {
-    id: "workspace-tools",
-    label: "Workspace tools",
-    group: "Tools",
-    icon: "panels",
-    hint: "Local shells, serial consoles, command input, and the scratchpad.",
-    terms: ["local shell", "serial", "console", "compose", "command window", "scratchpad", "notes"],
-    items: [
-      { anchor: "local-shell", label: "Local shell", terms: ["terminal", "pwsh", "cmd"] },
-      { anchor: "serial-console", label: "Serial console", terms: ["com", "tty", "baud", "uart"] },
-      { anchor: "compose-terminal", label: "Compose input", terms: ["multiline", "paste", "compose"] },
-      { anchor: "command-window", label: "Command window", terms: ["broadcast", "send", "all sessions"] },
-      { anchor: "open-notes", label: "Scratchpad", terms: ["notes", "notepad"] },
-    ],
-  },
-  {
-    id: "terminal-output",
-    label: "Terminal output",
-    group: "Tools",
-    icon: "search",
-    hint: "Search, inspect, log, save, and print the active session.",
-    terms: ["find", "search", "hex", "bytes", "log", "transcript", "print", "save"],
-    items: [
-      { anchor: "terminal-find", label: "Find in terminal", terms: ["search", "grep"] },
-      { anchor: "terminal-hex", label: "Inspect received bytes", terms: ["hex", "dump", "raw"] },
-      { anchor: "session-logging", label: "Session log", terms: ["record", "capture", "logging"] },
-      { anchor: "export-transcript", label: "Save transcript", terms: ["export", "file", "save"] },
-      { anchor: "print-transcript", label: "Print transcript", terms: ["print", "paper", "pdf"] },
-    ],
-  },
-  {
     id: "commands",
     label: "Command library",
     group: "Libraries",
@@ -340,14 +310,6 @@ export function bindSettingsWindow(options: SettingsWindowOptions): SettingsWind
     const next = buttons[(index + step + buttons.length) % buttons.length];
     next.focus();
   }
-
-  // Dialogs stack over the settings window so closing one returns to it. Only
-  // launchers that act on the workspace itself (a panel or a tab behind the
-  // modal) dismiss it, since they would otherwise look like nothing happened.
-  panes.addEventListener("click", (event) => {
-    const launcher = event.target instanceof Element ? event.target.closest(".settings-launch") : null;
-    if (launcher?.hasAttribute("data-settings-dismiss")) dialog.close();
-  }, { capture: true });
 
   rail.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-section]") : null;
