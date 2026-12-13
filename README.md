@@ -371,7 +371,7 @@ current OpenSSH no longer supports DSA.
 
 <p align="center"><img src="docs/media/ssh-key-exchange.png" alt="The device editor with SSH options expanded and the key exchange set to Post-quantum preferred" width="600"></p>
 
-The OpenSSH client on this computer decides which key exchange a session can
+The OpenSSH client you have installed decides which key exchange a session can
 use. OpenSSH 9.9 and newer prefer `mlkem768x25519-sha256`, a hybrid that combines
 ML-KEM-768 with X25519, whenever the device supports it too.
 
