@@ -9,7 +9,7 @@ interface SavedCommand {
   body: string;
 }
 
-const key = "switchyard-commands-v1";
+const key = "sungrazer-commands-v1";
 const validBody = (body: string) => Boolean(body.trim()) && body.length <= 12000
   && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(body);
 
@@ -19,7 +19,7 @@ function readBackup(text: string): Omit<SavedCommand, "id">[] {
   const data: unknown = JSON.parse(text.replace(/^\uFEFF/, ""));
   if (typeof data !== "object" || !data || !("version" in data) || data.version !== 1
     || !("commands" in data) || !Array.isArray(data.commands) || data.commands.length > 1000) {
-    throw new Error("Choose a Switchyard command backup with version 1 and up to 1,000 entries.");
+    throw new Error("Choose a Sungrazer command backup with version 1 and up to 1,000 entries.");
   }
   return data.commands.map((item: unknown) => {
     if (typeof item !== "object" || !item || !("name" in item) || typeof item.name !== "string"

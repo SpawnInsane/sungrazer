@@ -275,6 +275,8 @@ mod tests {
 
     #[test]
     fn decrypts_empty_passphrase_secrets() {
+        // Generated before the rename: the plaintext is what this externally
+        // produced vector decodes to, so it stays as it was.
         let vector = format!(
             "{SALT_HEAD}3cfe4b43057625e906851a53352686ed071c84ed774efc2ece744fa16c8e7d6abf895758f85c4f7923587ff2b4d0a21e9146797e8bab107bec0ad34df4c073d6"
         );

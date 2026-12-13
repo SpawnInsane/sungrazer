@@ -247,7 +247,7 @@ interface TerminalSize {
   rows: number;
 }
 
-const previewKey = "switchyard-browser-preview-profiles";
+const previewKey = "sungrazer-browser-preview-profiles";
 
 export async function listProfiles(): Promise<Profile[]> {
   if (isTauri()) return invoke("list_profiles");
@@ -408,7 +408,7 @@ export async function printTranscript(text: string): Promise<boolean> {
   if (isTauri()) return invoke("open_printable", { text });
   const view = window.open("", "_blank", "width=900,height=700");
   if (!view) throw new Error("Allow pop-ups to print this transcript.");
-  view.document.title = "Switchyard transcript";
+  view.document.title = "Sungrazer transcript";
   const pre = view.document.createElement("pre");
   pre.textContent = text;
   pre.style.cssText = "font: 12px/1.45 monospace; white-space: pre-wrap; padding: 16px;";
@@ -430,10 +430,10 @@ export async function importProfiles(entries: ProfileFields[]): Promise<Profile[
 }
 
 const exportNames = {
-  profiles: "switchyard-devices.json",
-  commands: "switchyard-commands.json",
-  transcript: "switchyard-transcript.txt",
-  notes: "switchyard-notes.txt",
+  profiles: "sungrazer-devices.json",
+  commands: "sungrazer-commands.json",
+  transcript: "sungrazer-transcript.txt",
+  notes: "sungrazer-notes.txt",
 };
 
 export async function saveText(kind: keyof typeof exportNames, text: string): Promise<boolean> {

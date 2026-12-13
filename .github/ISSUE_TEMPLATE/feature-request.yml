@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement or new capability for Switchyard SSH.
+description: Suggest an improvement or new capability for Sungrazer.
 title: "[Feature]: "
 labels:
   - enhancement
@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for suggesting a way to improve Switchyard SSH. Please focus on the operator problem and the desired result so different solutions can be considered.
+        Thanks for suggesting a way to improve Sungrazer. Please focus on the operator problem and the desired result so different solutions can be considered.
 
   - type: checkboxes
     id: existing-request

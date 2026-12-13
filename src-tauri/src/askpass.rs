@@ -12,9 +12,9 @@ use std::{
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-const PORT: &str = "SWITCHYARD_ASKPASS_PORT";
-const TOKEN: &str = "SWITCHYARD_ASKPASS_TOKEN";
-const PROMPT: &str = "SWITCHYARD_ASKPASS_PROMPT";
+const PORT: &str = "SUNGRAZER_ASKPASS_PORT";
+const TOKEN: &str = "SUNGRAZER_ASKPASS_TOKEN";
+const PROMPT: &str = "SUNGRAZER_ASKPASS_PROMPT";
 const TOKEN_SIZE: usize = 64;
 const EXPIRES: Duration = Duration::from_secs(35);
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(2);
@@ -49,7 +49,7 @@ pub fn attach(
         .map_err(|_| "Could not open a local authentication channel.")?
         .port();
     let executable =
-        std::env::current_exe().map_err(|_| "Could not locate the Switchyard password helper.")?;
+        std::env::current_exe().map_err(|_| "Could not locate the Sungrazer password helper.")?;
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     command.env("SSH_ASKPASS", executable);
     command.env("SSH_ASKPASS_REQUIRE", "force");

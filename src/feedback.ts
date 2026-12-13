@@ -8,7 +8,7 @@ export interface FeedbackContext {
   platform?: string | null;
 }
 
-const ISSUE_FORM = "https://github.com/SpawnInsane/switchyard-ssh/issues/new?";
+const ISSUE_FORM = "https://github.com/SpawnInsane/sungrazer/issues/new?";
 
 const templates: Record<FeedbackKind, { file: string; title: string }> = {
   bug: { file: "bug-report.yml", title: "[Bug]: " },

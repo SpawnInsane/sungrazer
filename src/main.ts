@@ -746,7 +746,7 @@ function startLogon(session: Session, actions: LogonActions) {
   const runner = new LogonRunner(actions.expectSend, {
     onSend: (text) => send(text),
     onTimeout: (step) => {
-      session.terminal.writeln(`\r\n[Switchyard] Logon automation timed out waiting for "${step.expect}".`);
+      session.terminal.writeln(`\r\n[Sungrazer] Logon automation timed out waiting for "${step.expect}".`);
     },
     onDone: () => {
       session.logonRunner = null;
@@ -767,7 +767,7 @@ async function beginLogging(session: Session) {
     session.logging = Boolean(path);
     if (path) session.logPath = path;
   } catch (error) {
-    session.terminal.writeln(`\r\n[Switchyard] ${errorMessage(error)}`);
+    session.terminal.writeln(`\r\n[Sungrazer] ${errorMessage(error)}`);
   } finally {
     session.logPending = false;
     renderSessionStatus();
@@ -918,7 +918,7 @@ function openSession(endpoint: Endpoint | null, name: string, kind: SessionKind 
     }
   });
 
-  if (session.usingVault) terminal.writeln("[Switchyard] Using a saved password. Verify the host key if prompted.");
+  if (session.usingVault) terminal.writeln("[Sungrazer] Using a saved password. Verify the host key if prompted.");
   void desktop.startSession(endpoint, kind, serial, session.usingVault, session.profileId, terminalSize(session), (event) => {
     if (session.removed) return;
     if (event.type === "output") {
@@ -969,7 +969,7 @@ function openSession(endpoint: Endpoint | null, name: string, kind: SessionKind 
     const hasLogon = Boolean(logon && (logon.expectSend.length || logon.initialCommand || logon.sendInitialCarriageReturn));
     if (logon && hasLogon) {
       if (logon.enabled === false) {
-        session.terminal.writeln("\r\n[Switchyard] Logon actions for this device are disabled. Review them in Edit device to enable automation.");
+        session.terminal.writeln("\r\n[Sungrazer] Logon actions for this device are disabled. Review them in Edit device to enable automation.");
       } else {
         startLogon(session, logon);
       }
@@ -990,7 +990,7 @@ function endSession(session: Session, detail: string) {
   session.logonRunner = null;
   session.pendingInitial = null;
   session.detail = detail;
-  session.terminal.writeln(`\r\n[Switchyard] ${detail}`);
+  session.terminal.writeln(`\r\n[Sungrazer] ${detail}`);
   renderSessions();
 }
 
@@ -1774,7 +1774,7 @@ let updateCheckPending = false;
 appVersionNote.hidden = true;
 element("app-version-value").textContent = appVersion;
 element("update-current").textContent = `Installed version ${appVersion}.`;
-appVersionButton.title = `Switchyard SSH ${appVersion} — check for updates`;
+appVersionButton.title = `Sungrazer ${appVersion} — check for updates`;
 
 // ---- Feedback forms -----------------------------------------------------
 function openFeedbackForm(kind: FeedbackKind) {
@@ -1865,7 +1865,7 @@ let installingUpdate = false;
 
 updateInstallButton.addEventListener("click", () => {
   if (!availableUpdate) return;
-  installMessage.textContent = `Download and install ${availableUpdate.tag}? Switchyard SSH will verify the download against its update key, install it, and restart.`;
+  installMessage.textContent = `Download and install ${availableUpdate.tag}? Sungrazer will verify the download against its update key, install it, and restart.`;
   installProgress.hidden = true;
   installBar.value = 0;
   installBar.max = 100;
@@ -1910,7 +1910,7 @@ installConfirmButton.addEventListener("click", async () => {
       } else if (event.event === "installing") {
         installing = true;
         installBar.value = installBar.max;
-        installStatus.textContent = "Installing… Switchyard SSH will restart when the update is applied.";
+        installStatus.textContent = "Installing… Sungrazer will restart when the update is applied.";
       }
     });
     installStatus.textContent = "Update installed. Restarting…";
@@ -1919,7 +1919,7 @@ installConfirmButton.addEventListener("click", async () => {
   } catch (error) {
     // Windows exits the app while its installer runs, so a dropped call is expected.
     if (installing) {
-      installStatus.textContent = "Installing… Switchyard SSH will restart when the update is applied.";
+      installStatus.textContent = "Installing… Sungrazer will restart when the update is applied.";
       return;
     }
     installError.textContent = errorMessage(error);

@@ -28,15 +28,15 @@ export interface Snapshot {
 }
 
 export const keys = {
-  settings: "switchyard-terminal-v1",
-  snapshots: "switchyard-snapshots-v1",
-  notes: "switchyard-notes-v1",
-  reopen: "switchyard-reopen-devices-v1",
-  defaults: "switchyard-connection-defaults-v1",
-  deviceLibrary: "switchyard-device-library-v1",
-  sidebar: "switchyard-sidebar-v1",
-  keywords: "switchyard-keywords-v1",
-  updates: "switchyard-updates-v1",
+  settings: "sungrazer-terminal-v1",
+  snapshots: "sungrazer-snapshots-v1",
+  notes: "sungrazer-notes-v1",
+  reopen: "sungrazer-reopen-devices-v1",
+  defaults: "sungrazer-connection-defaults-v1",
+  deviceLibrary: "sungrazer-device-library-v1",
+  sidebar: "sungrazer-sidebar-v1",
+  keywords: "sungrazer-keywords-v1",
+  updates: "sungrazer-updates-v1",
 };
 
 export function readStored<T>(key: string, initial: T): T {
@@ -231,7 +231,7 @@ export function parseDevices(text: string, filename: string): DeviceImport {
     const backup: unknown = JSON.parse(content);
     if (typeof backup !== "object" || backup === null || !("devices" in backup)
       || !Array.isArray(backup.devices) || !("version" in backup) || backup.version !== 1) {
-      throw new Error("Choose a Switchyard device backup with version 1.");
+      throw new Error("Choose a Sungrazer device backup with version 1.");
     }
     return plain(backup.devices.map(readBackupDevice));
   }

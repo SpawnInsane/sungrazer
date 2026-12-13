@@ -7,7 +7,7 @@ const path = require("node:path");
 
 const script = path.join(__dirname, "detect-program-changes.cjs");
 const { classifyChangedPaths, isProgramPath } = require(script);
-const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "switchyard-program-changes-"));
+const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sungrazer-program-changes-"));
 
 // Documentation and repository bookkeeping must never trigger an installer
 // build: these changes cannot reach the app bundle.
@@ -148,7 +148,7 @@ function git(dir, args) {
   const result = spawnSync(
     gitBinary,
     [
-      "-c", "user.name=Switchyard Test",
+      "-c", "user.name=Sungrazer Test",
       "-c", "user.email=test@example.com",
       "-c", "commit.gpgsign=false",
       "-c", "tag.gpgsign=false",
@@ -179,7 +179,7 @@ function publishedRelease() {
   fs.mkdirSync(dir, { recursive: true });
   git(dir, ["init", "-q"]);
   write(dir, "src/updates.ts", "export const version = 1;\n");
-  write(dir, "README.md", "# Switchyard\n");
+  write(dir, "README.md", "# Sungrazer\n");
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-qm", "chore: initial"]);
   git(dir, ["tag", "v1.0.0"]);

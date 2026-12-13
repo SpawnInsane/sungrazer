@@ -75,5 +75,5 @@ fn main() {
             updates::restart_app,
         ])
         .run(tauri::generate_context!())
-        .expect("could not launch Switchyard SSH");
+        .expect("could not launch Sungrazer");
 }

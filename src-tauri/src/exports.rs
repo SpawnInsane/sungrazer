@@ -7,7 +7,7 @@ use tauri_plugin_dialog::DialogExt;
 use tempfile::{Builder, NamedTempFile};
 
 /// Prefix of the printable transcript pages kept in the app cache directory.
-const PRINTABLE_PREFIX: &str = "switchyard-transcript-";
+const PRINTABLE_PREFIX: &str = "sungrazer-transcript-";
 
 /// How long a printed transcript stays on disk after the viewer opens it.
 const PRINTABLE_LIFETIME: std::time::Duration = std::time::Duration::from_secs(600);
@@ -32,10 +32,10 @@ fn escape_html(text: &str) -> String {
 
 fn printable_html(text: &str) -> String {
     format!(
-        "<!doctype html><html><head><meta charset=\"utf-8\"><title>Switchyard transcript</title>\
+        "<!doctype html><html><head><meta charset=\"utf-8\"><title>Sungrazer transcript</title>\
          <style>body{{margin:24px;font:12px/1.45 ui-monospace,Consolas,monospace}}\
          pre{{white-space:pre-wrap;word-break:break-word}}</style></head>\
-         <body><h1 style=\"font:600 16px system-ui\">Switchyard transcript</h1>\
+         <body><h1 style=\"font:600 16px system-ui\">Sungrazer transcript</h1>\
          <pre>{}</pre></body></html>",
         escape_html(text)
     )
@@ -143,10 +143,10 @@ pub async fn save_text(
         return Err("This export exceeds 20 MB. Try exporting a smaller selection.".into());
     }
     let (filename, label, extension) = match kind {
-        ExportKind::Profiles => ("switchyard-devices.json", "Device backup", "json"),
-        ExportKind::Commands => ("switchyard-commands.json", "Command backup", "json"),
-        ExportKind::Transcript => ("switchyard-transcript.txt", "Text transcript", "txt"),
-        ExportKind::Notes => ("switchyard-notes.txt", "Text file", "txt"),
+        ExportKind::Profiles => ("sungrazer-devices.json", "Device backup", "json"),
+        ExportKind::Commands => ("sungrazer-commands.json", "Command backup", "json"),
+        ExportKind::Transcript => ("sungrazer-transcript.txt", "Text transcript", "txt"),
+        ExportKind::Notes => ("sungrazer-notes.txt", "Text file", "txt"),
     };
     tauri::async_runtime::spawn_blocking(move || {
         let Some(path) = app
@@ -181,9 +181,9 @@ mod tests {
     #[test]
     fn stale_printable_pages_are_removed_but_fresh_ones_are_kept() {
         let directory = tempfile::tempdir().unwrap();
-        let stale = directory.path().join("switchyard-transcript-old.html");
-        let fresh = directory.path().join("switchyard-transcript-new.html");
-        let unrelated = directory.path().join("switchyard-devices.json");
+        let stale = directory.path().join("sungrazer-transcript-old.html");
+        let fresh = directory.path().join("sungrazer-transcript-new.html");
+        let unrelated = directory.path().join("sungrazer-devices.json");
         for path in [&stale, &fresh, &unrelated] {
             std::fs::write(path, "page").unwrap();
         }
@@ -210,7 +210,7 @@ mod tests {
             .unwrap()
             .to_string_lossy()
             .into_owned();
-        assert!(name.starts_with("switchyard-transcript-"));
+        assert!(name.starts_with("sungrazer-transcript-"));
         let html = std::fs::read_to_string(page.path()).unwrap();
         assert!(html.contains("show version"));
         assert_eq!(page.path().extension().unwrap(), "html");

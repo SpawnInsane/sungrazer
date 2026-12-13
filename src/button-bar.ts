@@ -13,7 +13,7 @@ export interface ButtonBarActions {
   send(scope: SendScope, text: string): number;
 }
 
-const storageKey = "switchyard-button-bar-v1";
+const storageKey = "sungrazer-button-bar-v1";
 
 const readButtons = () => readStored<UserButton[]>(storageKey, []).filter((button) =>
   button && typeof button.label === "string" && typeof button.payload === "string");

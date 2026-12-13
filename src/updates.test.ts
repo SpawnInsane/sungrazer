@@ -3,8 +3,8 @@ import { describeUpdate, downloadProgress, notesPreview, parseUpdatePreferences,
 
 const release = (overrides: Partial<UpdateInfo> = {}): UpdateInfo => ({
   tag: "v0.2.0",
-  name: "Switchyard SSH 0.2.0",
-  url: "https://github.com/SpawnInsane/switchyard-ssh/releases/tag/v0.2.0",
+  name: "Sungrazer 0.2.0",
+  url: "https://github.com/SpawnInsane/sungrazer/releases/tag/v0.2.0",
   publishedAt: "2026-12-01T10:00:00Z",
   notes: "- Fix a bug",
   prerelease: false,
@@ -27,7 +27,7 @@ describe("update presentation", () => {
   it("describes an available update and the up-to-date state", () => {
     expect(describeUpdate(release(), "v0.1.0-rc.5")).toBe("Update available: v0.2.0 (installed v0.1.0-rc.5).");
     expect(describeUpdate(release({ tag: "v0.2.0-rc.1", prerelease: true }), "v0.1.0")).toContain("pre-release");
-    expect(describeUpdate(null, "v0.1.0")).toBe("Switchyard SSH is up to date (v0.1.0).");
+    expect(describeUpdate(null, "v0.1.0")).toBe("Sungrazer is up to date (v0.1.0).");
   });
 
   it("keeps release notes readable and bounded", () => {
@@ -61,8 +61,8 @@ describe("update presentation", () => {
 
 describe("release page target", () => {
   it("opens the available update's page, or the installed version's page when up to date", () => {
-    expect(releasePageUrl(release(), "0.3.0")).toBe("https://github.com/SpawnInsane/switchyard-ssh/releases/tag/v0.2.0");
-    expect(releasePageUrl(null, "0.3.0")).toBe("https://github.com/SpawnInsane/switchyard-ssh/releases/tag/v0.3.0");
-    expect(releasePageUrl(null, "v0.3.0")).toBe("https://github.com/SpawnInsane/switchyard-ssh/releases/tag/v0.3.0");
+    expect(releasePageUrl(release(), "0.3.0")).toBe("https://github.com/SpawnInsane/sungrazer/releases/tag/v0.2.0");
+    expect(releasePageUrl(null, "0.3.0")).toBe("https://github.com/SpawnInsane/sungrazer/releases/tag/v0.3.0");
+    expect(releasePageUrl(null, "v0.3.0")).toBe("https://github.com/SpawnInsane/sungrazer/releases/tag/v0.3.0");
   });
 });

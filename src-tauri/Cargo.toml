@@ -1,5 +1,5 @@
 [package]
-name = "switchyard-ssh"
+name = "sungrazer"
 version = "0.1.0"
 description = "A desktop SSH workspace for network equipment"
 license = "MPL-2.0"

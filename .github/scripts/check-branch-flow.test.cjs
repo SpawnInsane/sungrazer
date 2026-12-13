@@ -4,7 +4,7 @@ const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 
 const script = path.join(__dirname, "check-branch-flow.sh");
-const repo = "SpawnInsane/switchyard-ssh";
+const repo = "SpawnInsane/sungrazer";
 
 // Windows does not always expose `bash` on the PATH that Node sees.
 function findBash() {

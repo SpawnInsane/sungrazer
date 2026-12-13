@@ -30,7 +30,7 @@ export function parseUpdatePreferences(raw: string | null): UpdatePreferences {
 }
 
 export function describeUpdate(info: UpdateInfo | null, current: string): string {
-  if (!info) return `Switchyard SSH is up to date (${current}).`;
+  if (!info) return `Sungrazer is up to date (${current}).`;
   return `Update available: ${info.tag} (installed ${current})${info.prerelease ? " — pre-release" : ""}.`;
 }
 
@@ -81,7 +81,7 @@ export function publishedLabel(value: string | null): string {
 }
 
 /** The repository's release pages; `open_release_page` accepts these URLs. */
-export const RELEASES_PAGE = "https://github.com/SpawnInsane/switchyard-ssh/releases";
+export const RELEASES_PAGE = "https://github.com/SpawnInsane/sungrazer/releases";
 
 /**
  * The page the "Release page" button opens: the available update's page, or —

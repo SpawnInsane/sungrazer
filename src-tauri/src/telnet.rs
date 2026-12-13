@@ -1,6 +1,6 @@
 //! Minimal Telnet (RFC 854/857/858/1073/1079/1091) client negotiation.
 //!
-//! Switchyard drives SSH through the system OpenSSH client, so Telnet and Raw
+//! Sungrazer drives SSH through the system OpenSSH client, so Telnet and Raw
 //! TCP are implemented here: a byte pipe with the option negotiation a network
 //! device expects (terminal type and window size in particular).
 

@@ -1,7 +1,7 @@
 import type { KeywordRule } from "./highlight";
 
 /**
- * Reads a keyword-list `.ini` profile into a Switchyard keyword set.
+ * Reads a keyword-list `.ini` profile into a Sungrazer keyword set.
  *
  * The file is an INI profile: `D:"Match Case"` and `D:"Regex Line Mode"` are
  * dwords, `S:"List Name"` is the display name, and `Z:"Keyword List V3"`

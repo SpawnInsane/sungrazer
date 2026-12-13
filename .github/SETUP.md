@@ -43,8 +43,8 @@ cat > /tmp/policy.json <<'JSON'
   "rules": [ { "type": "restrict_action_events", "parameters": { "allowed_events": ["pull_request_target"] } } ]
 }
 JSON
-gh api -X POST repos/SpawnInsane/switchyard-ssh/actions/policies --input /tmp/policy.json
-gh api repos/SpawnInsane/switchyard-ssh/actions/policies   # the list omits conditions; read the new id on its own
+gh api -X POST repos/SpawnInsane/sungrazer/actions/policies --input /tmp/policy.json
+gh api repos/SpawnInsane/sungrazer/actions/policies   # the list omits conditions; read the new id on its own
 ```
 
 A repository-level policy's `conditions` accepts only `workflow_path`, and

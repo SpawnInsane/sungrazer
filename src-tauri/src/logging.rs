@@ -79,9 +79,9 @@ impl LogSettings {
         let template = if self.filename.trim().is_empty() {
             let host = sanitize_host(host);
             if host.is_empty() {
-                format!("switchyard-session-{}.log", at.format("%Y%m%d-%H%M%S"))
+                format!("sungrazer-session-{}.log", at.format("%Y%m%d-%H%M%S"))
             } else {
-                format!("switchyard-{host}-{}.log", at.format("%Y%m%d-%H%M%S"))
+                format!("sungrazer-{host}-{}.log", at.format("%Y%m%d-%H%M%S"))
             }
         } else {
             let expanded = self

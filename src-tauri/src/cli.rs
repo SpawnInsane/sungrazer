@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const IDENTIFIER: &str = "com.spawninsane.switchyard-ssh";
+const IDENTIFIER: &str = "com.spawninsane.sungrazer";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
@@ -100,12 +100,12 @@ pub fn parse(args: &[String]) -> Result<Option<Command>, String> {
 
 pub fn usage() -> String {
     format!(
-        "Switchyard SSH {}\n\n\
+        "Sungrazer {}\n\n\
          Usage:\n  \
-         switchyard-ssh                           open the desktop app\n  \
-         switchyard-ssh --list-sessions           print saved devices\n  \
-         switchyard-ssh --export FILE [--include PATTERN] [--exclude PATTERN]\n  \
-         switchyard-ssh --import FILE\n\n\
+         sungrazer                           open the desktop app\n  \
+         sungrazer --list-sessions           print saved devices\n  \
+         sungrazer --export FILE [--include PATTERN] [--exclude PATTERN]\n  \
+         sungrazer --import FILE\n\n\
          Filters match a device name, folder, or folder/name and support * and ?.\n\
          Devices are exported without passwords or local vault references.\n\n\
          Options:\n  \
@@ -117,7 +117,7 @@ pub fn usage() -> String {
 
 /// Platform application-data directory used for `profiles.json`.
 pub fn config_dir() -> Result<PathBuf, String> {
-    if let Some(directory) = std::env::var_os("SWITCHYARD_CONFIG_DIR") {
+    if let Some(directory) = std::env::var_os("SUNGRAZER_CONFIG_DIR") {
         return Ok(PathBuf::from(directory));
     }
     #[cfg(windows)]
@@ -140,7 +140,9 @@ pub fn config_dir() -> Result<PathBuf, String> {
     {
         std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
+            .or_else(|| {
+                std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
+            })
             .map(|base| base.join(IDENTIFIER))
             .ok_or_else(|| "HOME is not set, so the device library cannot be located.".into())
     }
@@ -153,7 +155,7 @@ fn display(path: &Path) -> String {
 pub fn execute(command: Command, store: &Profiles) -> Result<String, String> {
     match command {
         Command::Help => Ok(usage()),
-        Command::Version => Ok(format!("Switchyard SSH {}", env!("CARGO_PKG_VERSION"))),
+        Command::Version => Ok(format!("Sungrazer {}", env!("CARGO_PKG_VERSION"))),
         Command::List => {
             let lines = store.summarize()?;
             if lines.is_empty() {
@@ -187,7 +189,7 @@ pub fn run_from_args(args: Vec<String>) -> Option<i32> {
         Ok(Some(command)) => command,
         Ok(None) => return None,
         Err(error) => {
-            eprintln!("switchyard-ssh: {error}\n\n{}", usage());
+            eprintln!("sungrazer: {error}\n\n{}", usage());
             return Some(2);
         }
     };
@@ -200,7 +202,7 @@ pub fn run_from_args(args: Vec<String>) -> Option<i32> {
     let directory = match config_dir() {
         Ok(directory) => directory,
         Err(error) => {
-            eprintln!("switchyard-ssh: {error}");
+            eprintln!("sungrazer: {error}");
             return Some(1);
         }
     };
@@ -211,7 +213,7 @@ pub fn run_from_args(args: Vec<String>) -> Option<i32> {
             Some(0)
         }
         Err(error) => {
-            eprintln!("switchyard-ssh: {error}");
+            eprintln!("sungrazer: {error}");
             Some(1)
         }
     }
