@@ -11,7 +11,7 @@ use tempfile::NamedTempFile;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-const SERVICE: &str = "com.spawninsane.sungrazer-ssh.vault";
+const SERVICE: &str = "dev.sungrazer.ssh.vault";
 
 /// Where a saved login belongs: the shared vault, or the settings-export
 /// session that carried it.
