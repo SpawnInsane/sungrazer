@@ -7,8 +7,9 @@
 //!
 //! One file is kept per installation (`logs/sungrazer.log` inside the app data
 //! directory) and rotated by size, so the file a user sends never grows without
-//! bound. Passwords, passphrases and key material are never written: call sites
-//! log the host, the user name and the error text, never credential contents.
+//! bound. Call sites log the host, the user name and the error text; values
+//! assigned to a credential marker (`password=`, `passphrase:`, `secret=`,
+//! `token=`) are replaced with `[redacted]` before a record is written.
 
 use chrono::{DateTime, Local};
 use serde::Serialize;
@@ -27,6 +28,10 @@ const DEFAULT_LIMIT: u64 = 1024 * 1024;
 const DEFAULT_ARCHIVES: usize = 5;
 /// Longest message written for one record; the rest is dropped.
 const MAX_MESSAGE_CHARS: usize = 4000;
+/// Words whose assigned value is replaced before a record is written.
+const SECRET_MARKERS: [&str; 4] = ["password", "passphrase", "secret", "token"];
+/// What a redacted value becomes.
+const REDACTED: &str = "[redacted]";
 
 /// The version the product reports about itself: the workspace header, the
 /// update check and the README all read this file. `CARGO_PKG_VERSION` is not
@@ -159,8 +164,8 @@ impl AppLog {
             "{} {:<5} {}: {}\n",
             at.format("%Y-%m-%d %H:%M:%S%.3f"),
             level.label(),
-            target,
-            sanitize(message)
+            sanitize(target),
+            sanitize(&redact(message))
         );
         if self.written + line.len() as u64 > self.limit {
             self.rotate(at)?;
@@ -187,14 +192,7 @@ impl AppLog {
                 eprintln!("sungrazer-ssh: could not archive the diagnostic log: {err}");
             }
         }
-        self.file = Some(
-            OpenOptions::new()
-                .create(true)
-                .write(true)
-                .truncate(true)
-                .open(&self.path)
-                .map_err(|err| format!("Could not restart the diagnostic log: {err}"))?,
-        );
+        self.file = Some(open_truncate(&self.path)?);
         self.written = 0;
         self.prune();
         Ok(())
@@ -252,6 +250,77 @@ fn open_append(path: &Path) -> Result<File, String> {
     options
         .open(path)
         .map_err(|err| format!("Could not open the diagnostic log: {err}"))
+}
+
+/// Start a fresh log after rotation, with the same owner-only mode as a new one.
+fn open_truncate(path: &Path) -> Result<File, String> {
+    let mut options = OpenOptions::new();
+    options.create(true).write(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options
+        .open(path)
+        .map_err(|err| format!("Could not restart the diagnostic log: {err}"))
+}
+
+/// Replace the value assigned to a credential-shaped word, so an error text that
+/// echoes a typed secret does not carry it into the file. Prose such as
+/// "password prompt" has no assignment and is left alone.
+fn redact(message: &str) -> String {
+    let bytes = message.as_bytes();
+    let lowered = message.to_ascii_lowercase().into_bytes();
+    let mut output = String::with_capacity(message.len());
+    let mut copied = 0usize;
+    let mut cursor = 0usize;
+    while cursor < bytes.len() {
+        let marker = SECRET_MARKERS
+            .iter()
+            .filter_map(|word| {
+                lowered[cursor..]
+                    .windows(word.len())
+                    .position(|window| window == word.as_bytes())
+                    .map(|at| (cursor + at, word.len()))
+            })
+            .min_by_key(|(at, _)| *at);
+        let Some((start, len)) = marker else { break };
+        let mut value = start + len;
+        while value < bytes.len() && bytes[value].is_ascii_whitespace() {
+            value += 1;
+        }
+        if !matches!(bytes.get(value), Some(b':') | Some(b'=')) {
+            cursor = start + len;
+            continue;
+        }
+        value += 1;
+        while value < bytes.len() && bytes[value].is_ascii_whitespace() {
+            value += 1;
+        }
+        let end = match bytes.get(value) {
+            Some(&quote) if quote == b'"' || quote == b'\'' => {
+                let mut end = value + 1;
+                while end < bytes.len() && bytes[end] != quote {
+                    end += 1;
+                }
+                (end + 1).min(bytes.len())
+            }
+            _ => {
+                let mut end = value;
+                while end < bytes.len() && !bytes[end].is_ascii_whitespace() {
+                    end += 1;
+                }
+                end
+            }
+        };
+        output.push_str(&message[copied..value]);
+        output.push_str(REDACTED);
+        copied = end;
+        cursor = end;
+    }
+    output.push_str(&message[copied..]);
+    output
 }
 
 /// One line per record, so a log stays greppable: control characters and line
@@ -436,13 +505,73 @@ mod tests {
         log.write_at(
             Level::Error,
             "ssh",
-            "first line\n2026-01-01 00:00:00.000 INFO  fake: injected\r\t",
+            "first line\n2026-01-01 00:00:00.000 WARN  sample: injected\r\t",
             at(9, 5, 0),
         )
         .unwrap();
         let text = read(log.path());
         assert_eq!(text.lines().count(), 1);
         assert!(text.contains("first line 2026-01-01"));
+    }
+
+    #[test]
+    fn targets_stay_on_one_line_too() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut log = AppLog::open(directory.path(), Some(Level::Debug)).unwrap();
+        log.write_at(Level::Error, "ui\nWARN  sample", "kept", at(9, 5, 0))
+            .unwrap();
+        let text = read(log.path());
+        assert_eq!(text.lines().count(), 1);
+        assert!(text.contains("ui WARN  sample: kept"));
+    }
+
+    #[test]
+    fn credential_values_are_redacted_before_writing() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut log = AppLog::open(directory.path(), Some(Level::Debug)).unwrap();
+        let message = concat!(
+            "login failed password=", "demo-one",
+            " passphrase: ", "two words",
+            " token=", "demo-two",
+            " secret=", "s",
+            " while the password prompt waited",
+        );
+        log.write_at(Level::Error, "ssh", message, at(9, 5, 0)).unwrap();
+        let text = read(log.path());
+        assert!(!text.contains("demo-one"));
+        assert!(!text.contains("two words"));
+        assert!(!text.contains("demo-two"));
+        assert!(text.contains("while the password prompt waited"));
+        assert_eq!(text.matches(REDACTED).count(), 4);
+    }
+
+    #[test]
+    fn front_end_errors_become_ui_records() {
+        let directory = tempfile::tempdir().unwrap();
+        let info = init(directory.path()).unwrap();
+        log_ui_error(
+            ("toast\ncopy").to_string(),
+            ("copy failed password=demo-one\nby the way").to_string(),
+        )
+        .unwrap();
+        let text = read(Path::new(&info.path));
+        let records = text.lines().filter(|line| line.contains("ui/toast")).count();
+        assert_eq!(records, 1, "{text}");
+        assert!(text.contains("copy failed password=[redacted] by the way"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_rotated_log_starts_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = tempfile::tempdir().unwrap();
+        let mut log = AppLog::open_with(directory.path(), Some(Level::Debug), 120, 5).unwrap();
+        for minute in 0..4 {
+            log.write_at(Level::Info, "ssh", "a record that keeps filling the file", at(9, 5, minute))
+                .unwrap();
+        }
+        let mode = fs::metadata(log.path()).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "{mode:o}");
     }
 
     #[test]

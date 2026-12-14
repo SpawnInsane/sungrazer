@@ -410,7 +410,8 @@ The status bar shows how the session you are viewing is protected.
   file manager. It records startup, connection attempts and their errors, update
   checks, and crashes, so you can attach it to a bug report. The log keeps the
   newest records in `logs/sungrazer.log` inside the app data directory and rolls
-  older ones aside. It never contains passwords or key material.
+  older ones aside. Credential-shaped values (`password=`, `passphrase:`,
+  `secret=`, `token=`) are replaced with `[redacted]` before a record is written.
 
 ## Keyword highlighting and known hosts
 
