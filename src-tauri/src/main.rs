@@ -3,6 +3,8 @@
 mod askpass;
 mod cipher;
 mod cli;
+mod clipboard;
+mod diagnostics;
 mod exports;
 mod known_hosts;
 mod logging;
@@ -22,8 +24,14 @@ fn main() {
     }
     // `--export`, `--import` and `--list-sessions` run headlessly; no flags
     // starts the desktop workspace.
-    if let Some(code) = cli::run_from_args(std::env::args().skip(1).collect()) {
-        std::process::exit(code);
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if !args.is_empty() {
+        if let Ok(directory) = cli::config_dir() {
+            let _ = diagnostics::init(&directory);
+        }
+        if let Some(code) = cli::run_from_args(args) {
+            std::process::exit(code);
+        }
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -32,11 +40,17 @@ fn main() {
         .manage(ssh::Sessions::default())
         .setup(|app| {
             let directory = app.path().app_data_dir()?;
+            // Diagnostics come first so a failure in the steps below is on
+            // disk for the support report.
+            if let Err(err) = diagnostics::init(&directory) {
+                eprintln!("sungrazer-ssh: could not start the diagnostic log: {err}");
+            }
             // An install from the previous release candidate keeps its device
             // library and saved logins under the old identifier.
             cli::adopt_legacy_library(&directory);
             app.manage(profiles::Profiles::new(directory.clone()));
             app.manage(vault::Vault::new(directory));
+            diagnostics::info_message("app", "Device library and credential vault are ready");
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -59,6 +73,7 @@ fn main() {
             settings_export::import_settings_logins,
             exports::save_text,
             exports::open_printable,
+            clipboard::read_clipboard_text,
             known_hosts::list_known_hosts,
             known_hosts::remove_known_host,
             post_quantum::ssh_capabilities,
@@ -71,6 +86,9 @@ fn main() {
             ssh::resize_session,
             ssh::close_session,
             ssh::set_session_logging,
+            diagnostics::diagnostic_log,
+            diagnostics::reveal_diagnostic_log,
+            diagnostics::log_ui_error,
             updates::check_for_update,
             updates::open_release_page,
             updates::open_issue_page,

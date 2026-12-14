@@ -21,6 +21,16 @@ describe("Settings registry integrity", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("each settings group gives its sections distinct icons", () => {
+    // Icons are read within a group, so a repeat between groups is fine.
+    const seen = new Map<string, string>();
+    for (const section of settingsSections) {
+      const previous = seen.get(`${section.group}/${section.icon}`);
+      expect(previous).toBeUndefined();
+      seen.set(`${section.group}/${section.icon}`, section.id);
+    }
+  });
+
   it("section ids match pane markup", () => {
     for (const section of settingsSections) {
       expect(paneIds.has(section.id)).toBe(true);
@@ -63,8 +73,8 @@ describe("Settings registry integrity", () => {
     }
   });
 
-  it("registry covers eight expected section ids", () => {
-    const expectedIds = ["terminal", "connection", "commands", "keywords", "vault", "known-hosts", "transfer", "updates"];
+  it("registry covers the expected section ids", () => {
+    const expectedIds = ["terminal", "connection", "commands", "keywords", "vault", "known-hosts", "transfer", "updates", "diagnostics"];
     for (const id of expectedIds) {
       expect(settingsSections.some(s => s.id === id)).toBe(true);
     }
@@ -75,7 +85,8 @@ describe("Settings registry integrity", () => {
       "terminal-theme","terminal-font-size","terminal-scrollback","reopen-devices",
       "connection-options","device-terminal-options","dialog-submit","reset-connection-defaults",
       "saved-commands","command-filter","new-command","keyword-sets","vault-entries","known-hosts-list",
-      "import-devices","export-devices","update-check","update-auto","update-prereleases"
+      "import-devices","export-devices","update-check","update-auto","update-prereleases",
+      "diagnostic-log-path","reveal-diagnostic-log"
     ];
     const allAnchors = new Set<string>();
     for (const section of settingsSections) {
