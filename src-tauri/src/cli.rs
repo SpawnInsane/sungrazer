@@ -254,6 +254,7 @@ pub fn run_from_args(args: Vec<String>) -> Option<i32> {
         Ok(Some(command)) => command,
         Ok(None) => return None,
         Err(error) => {
+            crate::diagnostics::warn("cli", format!("bad arguments: {error}"));
             eprintln!("sungrazer-ssh: {error}\n\n{}", usage());
             return Some(2);
         }
@@ -267,6 +268,7 @@ pub fn run_from_args(args: Vec<String>) -> Option<i32> {
     let directory = match config_dir() {
         Ok(directory) => directory,
         Err(error) => {
+            crate::diagnostics::error("cli", &error);
             eprintln!("sungrazer-ssh: {error}");
             return Some(1);
         }
@@ -274,10 +276,15 @@ pub fn run_from_args(args: Vec<String>) -> Option<i32> {
     let store = Profiles::new(directory);
     match execute(command, &store) {
         Ok(text) => {
+            crate::diagnostics::info_message(
+                "cli",
+                format!("completed successfully ({} line(s) of output)", text.lines().count()),
+            );
             let _ = writeln!(std::io::stdout(), "{text}");
             Some(0)
         }
         Err(error) => {
+            crate::diagnostics::error("cli", &error);
             eprintln!("sungrazer-ssh: {error}");
             Some(1)
         }

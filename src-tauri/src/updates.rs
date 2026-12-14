@@ -183,8 +183,25 @@ async fn fetch_releases() -> Result<Vec<Release>, String> {
 /// Report the newest published release that is newer than `current`.
 #[tauri::command]
 pub async fn check_for_update(current: String, include_prereleases: bool) -> Result<Option<UpdateInfo>, String> {
-    let releases = fetch_releases().await?;
-    Ok(select_update(&releases, &current, include_prereleases).map(|release| UpdateInfo {
+    let releases = fetch_releases().await.map_err(|err| {
+        crate::diagnostics::warn("updates", &err);
+        err
+    })?;
+    let selected = select_update(&releases, &current, include_prereleases);
+    match &selected {
+        Some(release) => crate::diagnostics::info_message(
+            "updates",
+            format!(
+                "Update available: {} (running {current}, prereleases: {include_prereleases})",
+                release.tag_name
+            ),
+        ),
+        None => crate::diagnostics::info_message(
+            "updates",
+            format!("No release is newer than {current} (prereleases: {include_prereleases})"),
+        ),
+    }
+    Ok(selected.map(|release| UpdateInfo {
         tag: release.tag_name.clone(),
         name: release
             .name
@@ -274,15 +291,18 @@ pub async fn install_update(
         .endpoints(vec![endpoint])
         .and_then(|builder| builder.build())
         .map_err(|_| "Could not prepare the update installer.".to_string())?;
-    let Some(update) = updater
-        .check()
-        .await
-        .map_err(|_| "Could not read the published update manifest.".to_string())?
+    let Some(update) = updater.check().await.map_err(|err| {
+        let message = "Could not read the published update manifest.".to_string();
+        crate::diagnostics::error("updates", format!("{message} ({err})"));
+        message
+    })?
     else {
+        crate::diagnostics::info_message("updates", "Already running the newest release");
         return Err("Sungrazer SSH is already up to date.".into());
     };
 
     let version = update.version.clone();
+    crate::diagnostics::info_message("updates", format!("Installing update {version}"));
     let _ = progress.send(InstallProgress::Started { version: version.clone() });
     let download_progress = progress.clone();
     let install_progress = progress.clone();

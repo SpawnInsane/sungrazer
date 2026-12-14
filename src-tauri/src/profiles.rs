@@ -202,10 +202,17 @@ impl Profiles {
 
     fn read(&self) -> Result<Vec<Profile>, String> {
         match fs::read(&self.file) {
-            Ok(bytes) => serde_json::from_slice(&bytes)
-                .map_err(|err| format!("Could not read saved devices: {err}")),
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|err| {
+                let message = format!("Could not read saved devices: {err}");
+                crate::diagnostics::error("profiles", &message);
+                message
+            }),
             Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
-            Err(err) => Err(format!("Could not load saved devices: {err}")),
+            Err(err) => {
+                let message = format!("Could not load saved devices: {err}");
+                crate::diagnostics::error("profiles", &message);
+                Err(message)
+            }
         }
     }
 
@@ -221,7 +228,11 @@ impl Profiles {
             Ok(())
         }
 
-        persist(&self.file, profiles).map_err(|err| format!("Could not save devices: {err}"))
+        persist(&self.file, profiles).map_err(|err| {
+            let message = format!("Could not save devices: {err}");
+            crate::diagnostics::error("profiles", &message);
+            message
+        })
     }
 
     fn update_many(&self, ids: Vec<Uuid>, edit: ProfileEdit) -> Result<Vec<Profile>, String> {

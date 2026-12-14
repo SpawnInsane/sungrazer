@@ -624,6 +624,22 @@
                 </div>
               </div>
             </section>
+            <section class="settings-pane" id="settings-pane-diagnostics" data-settings-pane="diagnostics" aria-labelledby="settings-pane-diagnostics-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-diagnostics-title">Diagnostics</h3>
+                <p class="settings-pane-hint">Application log for startup, connection, and update problems.</p>
+              </header>
+              <div class="settings-pane-body">
+                <label class="settings-field">Log file
+                  <input id="diagnostic-log-path" type="text" readonly>
+                </label>
+                <div class="inline-controls">
+                  <button type="button" class="button secondary" id="reveal-diagnostic-log">Show in folder</button>
+                  <span id="diagnostic-log-status" role="status"></span>
+                </div>
+                <p class="settings-note">The log records startup, connection attempts, and errors, and never contains passwords or key material. Session transcripts are recorded separately from the terminal's log button.</p>
+              </div>
+            </section>
           </div>
         </div>
       </div>
