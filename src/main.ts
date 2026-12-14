@@ -2157,6 +2157,43 @@ systemTheme.addEventListener("change", () => {
   }
 });
 
+const diagnosticPath = element<HTMLInputElement>("diagnostic-log-path");
+const diagnosticStatus = element("diagnostic-log-status");
+
+function logSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function refreshDiagnostics() {
+  diagnosticStatus.textContent = "Loading…";
+  try {
+    const info = await desktop.diagnosticLog();
+    diagnosticPath.value = info.path;
+    diagnosticStatus.textContent = info.exists
+      ? `${logSize(info.size)}, newest records last`
+      : "The log is created on the next launch or error.";
+  } catch (error) {
+    diagnosticStatus.textContent = errorMessage(error);
+  }
+}
+
+element("reveal-diagnostic-log").addEventListener("click", async () => {
+  try {
+    await desktop.revealDiagnosticLog();
+  } catch (error) {
+    diagnosticStatus.textContent = errorMessage(error);
+  }
+});
+
+window.addEventListener("error", (event) => {
+  void desktop.logUiError("window", `${event.message} (${event.filename}:${event.lineno}:${event.colno})`);
+});
+window.addEventListener("unhandledrejection", (event) => {
+  void desktop.logUiError("promise", errorMessage(event.reason));
+});
+
 const settingsHandle = bindSettingsWindow({
   dialog: settingsWindow,
   rail: element("settings-sections"),
@@ -2174,6 +2211,7 @@ const settingsHandle = bindSettingsWindow({
     else if (sectionId === "keywords") keywordEditor.open();
     else if (sectionId === "vault") credentialVault.open();
     else if (sectionId === "known-hosts") knownHosts.open();
+    else if (sectionId === "diagnostics") void refreshDiagnostics();
   },
 });
 

@@ -324,6 +324,11 @@ The status bar shows how the session you are viewing is protected.
   in your default viewer. The page is written to a private file in the app's
   cache folder, removed about ten minutes after it opens, and any page left from
   an earlier run is cleared the next time you print.
+- **Settings → Diagnostics** shows the application log and can reveal it in your
+  file manager. It records startup, connection attempts and their errors, update
+  checks, and crashes, so you can attach it to a bug report. The log keeps the
+  newest records in `logs/sungrazer.log` inside the app data directory and rolls
+  older ones aside. It never contains passwords or key material.
 
 ## Keyword highlighting and known hosts
 

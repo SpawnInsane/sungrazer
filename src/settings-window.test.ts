@@ -63,8 +63,8 @@ describe("Settings registry integrity", () => {
     }
   });
 
-  it("registry covers eight expected section ids", () => {
-    const expectedIds = ["terminal", "connection", "commands", "keywords", "vault", "known-hosts", "transfer", "updates"];
+  it("registry covers the expected section ids", () => {
+    const expectedIds = ["terminal", "connection", "commands", "keywords", "vault", "known-hosts", "transfer", "updates", "diagnostics"];
     for (const id of expectedIds) {
       expect(settingsSections.some(s => s.id === id)).toBe(true);
     }
@@ -75,7 +75,8 @@ describe("Settings registry integrity", () => {
       "terminal-theme","terminal-font-size","terminal-scrollback","reopen-devices",
       "connection-options","device-terminal-options","dialog-submit","reset-connection-defaults",
       "saved-commands","command-filter","new-command","keyword-sets","vault-entries","known-hosts-list",
-      "import-devices","export-devices","update-check","update-auto","update-prereleases"
+      "import-devices","export-devices","update-check","update-auto","update-prereleases",
+      "diagnostic-log-path","reveal-diagnostic-log"
     ];
     const allAnchors = new Set<string>();
     for (const section of settingsSections) {
