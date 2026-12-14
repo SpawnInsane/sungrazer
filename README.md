@@ -15,6 +15,14 @@
   <a href="#command-line">Command line</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/SpawnInsane/sungrazer-ssh/releases/latest"><img src="https://img.shields.io/github/v/release/SpawnInsane/sungrazer-ssh?display_name=tag&amp;sort=semver&amp;label=stable&amp;color=1f6feb" alt="Latest stable release version"></a>
+  <a href="https://github.com/SpawnInsane/sungrazer-ssh/releases"><img src="https://img.shields.io/github/v/release/SpawnInsane/sungrazer-ssh?include_prereleases&amp;display_name=tag&amp;sort=semver&amp;label=pre-release&amp;color=orange" alt="Latest pre-release version"></a>
+  <a href="https://github.com/SpawnInsane/sungrazer-ssh/releases/latest"><img src="https://img.shields.io/badge/Windows-x64-0078D4?logo=windows&amp;logoColor=white" alt="Windows x64 installer"></a>
+  <a href="https://github.com/SpawnInsane/sungrazer-ssh/releases/latest"><img src="https://img.shields.io/badge/macOS-universal-555555?logo=apple&amp;logoColor=white" alt="macOS universal installer"></a>
+  <a href="https://github.com/SpawnInsane/sungrazer-ssh/releases/latest"><img src="https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&amp;logoColor=black" alt="Linux x64 installer"></a>
+</p>
+
 ---
 
 Sungrazer SSH keeps a whole network reachable from one window. Save devices
@@ -30,6 +38,7 @@ backend is Rust with Tauri 2 and the terminal front end is xterm.js.
 - [Quick start](#quick-start)
 - [Prominent features](#prominent-features)
 - [Finding everything else](#finding-everything-else)
+- [Keyboard shortcuts](#keyboard-shortcuts)
 - [Device library](#device-library)
 - [Import and export devices](#import-and-export-devices)
 - [Connection defaults](#connection-defaults)
@@ -112,14 +121,94 @@ platform requirements.
 The workspace header carries a **gear** button, a **Tools** menu, and a **Find**
 button. The gear opens a Settings window with a scrollable list of sections and a
 search field pinned at the top of that list; the sections are Terminal,
-Connection defaults, Command library, Keyword highlighting, Credential vault,
-Known hosts, Import and export, and Updates. Open it with the gear button or
+Keyboard shortcuts, Connection defaults, Command library, Keyword highlighting,
+Credential vault, Known hosts, Import and export, Diagnostics, and Updates. Open it with the gear button or
 **Ctrl+,**; terminal settings apply immediately. **Tools** holds the actions that
 work on the current workspace: local shells, serial consoles, the command
 window, the byte inspector, the input composer, session logs, transcripts, and
 the scratchpad. **Find**, or **Ctrl+Shift+F**, opens the terminal search bar.
 
 <p align="center"><img src="docs/media/settings-window.png" alt="The gear button opens the Settings window: a left rail lists settings sections, with a search field pinned at the top" width="820"></p>
+
+## Keyboard shortcuts
+
+Every command has an editable key. The defaults cover sessions and tabs, the
+terminal, the workspace, the command window, and Settings itself, using the
+accelerators a terminal operator expects.
+
+<p align="center"><img src="docs/media/keyboard-shortcuts.png" alt="The Keyboard shortcuts settings pane: grouped actions with their key capsules, a filter field, and Reset all" width="650"></p>
+
+**Sessions**
+
+| Action | Default keys |
+| --- | --- |
+| New device (add and connect) | Alt+C |
+| Express connect | Alt+Q |
+| Local shell | Alt+Shift+L |
+| SFTP session for the active tab | Alt+P |
+| Reconnect active tab | Alt+Shift+R |
+| Reconnect all ended tabs | Alt+A |
+| Disconnect active tab | Alt+D |
+| Disconnect all tabs | Alt+Shift+D |
+| Clone active tab | Alt+Shift+C |
+| Active sessions | Alt+Z |
+
+**Tabs**
+
+| Action | Default keys |
+| --- | --- |
+| Next tab | Ctrl+Tab |
+| Previous tab | Ctrl+Shift+Tab |
+| Close tab | Ctrl+F4 |
+| Select tab 1 to 9 | Alt+1 to Alt+9 |
+| Select tab 10 | Alt+0 |
+
+**Terminal**
+
+| Action | Default keys |
+| --- | --- |
+| Copy selection | Ctrl+Shift+C, Ctrl+Insert |
+| Paste | Ctrl+Shift+V, Shift+Insert |
+| Select all output | Ctrl+Shift+A |
+| Find in terminal | Ctrl+Shift+F |
+| Clear screen | Ctrl+Shift+K |
+| Reset terminal | Not assigned |
+
+**View**
+
+| Action | Default keys |
+| --- | --- |
+| Zoom in | Ctrl+= |
+| Zoom out | Ctrl+- |
+| Zoom reset | Ctrl+0 |
+| Full screen | Alt+Enter |
+| Toggle the Device Manager | Alt+M |
+| Command window | Alt+G |
+
+**Command window**
+
+| Action | Default keys |
+| --- | --- |
+| Send to the active session | Ctrl+Shift+T |
+| Send to visible sessions | Ctrl+Shift+B |
+| Send to all sessions | Ctrl+Shift+S |
+
+**Application**
+
+| Action | Default keys |
+| --- | --- |
+| Settings | Ctrl+, |
+
+To change one, open **Settings → Keyboard shortcuts** and click a key capsule,
+then press the replacement chord. **Backspace** clears the binding, **Esc**
+cancels, and **+** adds another binding to the same action. A chord that another
+action already uses moves to the action you are editing, so two commands never
+fire together. **Reset** restores one action and **Reset all** restores every
+default. Bindings are stored on this device.
+
+Shortcuts stay out of the way while you type: copy, paste, and select-all keep
+their normal behaviour in text fields, and a modal dialog owns the keyboard
+while it is open.
 
 ## Device library
 
@@ -261,7 +350,17 @@ in the terminal.
   reopening the last saved device tabs.
 - **Settings → Terminal** reopens saved SSH and SFTP device tabs at startup;
   this is off by default. Device and Express connect terminal preferences can
-  override appearance, scrollback, terminal size, and the SSH `TERM` value.
+  override appearance, scrollback, terminal size, and the SSH `TERM` value. The
+  same pane can stop the app from confirming a multiline paste.
+- Pasting text with line breaks opens **Confirm multi-line paste**, which shows
+  the destination and the clipboard contents, how many lines the paste would
+  run, and a **Do not show this dialog again** choice. Tick **Override line
+  send delay** to send the clipboard one line at a time at the chosen interval,
+  so a slow or busy console keeps up; pressing any key during that paced paste
+  stops the lines that are left. The dialog appears for every multiline paste,
+  including into an application that has enabled bracketed paste; there the
+  clipboard is sent as one block unless a line delay is set, which sends it
+  line by line without bracketed framing.
 - The **Command window** sends typed text or a saved command to the active
   session, the visible sessions, or every open session, and keeps a local
   history of what was sent.
@@ -307,6 +406,12 @@ The status bar shows how the session you are viewing is protected.
   in your default viewer. The page is written to a private file in the app's
   cache folder, removed about ten minutes after it opens, and any page left from
   an earlier run is cleared the next time you print.
+- **Settings → Diagnostics** shows the application log and can reveal it in your
+  file manager. It records startup, connection attempts and their errors, update
+  checks, and crashes, so you can attach it to a bug report. The log keeps the
+  newest records in `logs/sungrazer.log` inside the app data directory and rolls
+  older ones aside. Credential-shaped values (`password=`, `passphrase:`,
+  `secret=`, `token=`) are replaced with `[redacted]` before a record is written.
 
 ## Keyword highlighting and known hosts
 

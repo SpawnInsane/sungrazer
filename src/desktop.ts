@@ -383,6 +383,16 @@ export function writeSession(id: string, bytes: Uint8Array): Promise<void> {
   return invoke("write_session", { id, bytes: Array.from(bytes) });
 }
 
+/**
+ * Read the system clipboard from the backend. The Windows webview can paste
+ * from its accelerator table without exposing the text to the page, so a paste
+ * it delivers still has to be readable for the multiline confirmation.
+ */
+export function readClipboard(): Promise<string> {
+  if (!isTauri()) return Promise.reject(new Error("Open the desktop app to read the clipboard."));
+  return invoke<string>("read_clipboard_text");
+}
+
 export function resizeSession(id: string, size: TerminalSize): Promise<void> {
   return invoke("resize_session", { id, ...size });
 }
@@ -393,6 +403,35 @@ export function closeSession(id: string): Promise<void> {
 
 export function setLogging(id: string, enabled: boolean, settings?: LogSettings): Promise<string | null> {
   return invoke("set_session_logging", { id, enabled, settings: settings ?? null });
+}
+
+export interface DiagnosticLogInfo {
+  path: string;
+  directory: string;
+  exists: boolean;
+  size: number;
+}
+
+/** Where the application writes its diagnostic log. */
+export function diagnosticLog(): Promise<DiagnosticLogInfo> {
+  if (isTauri()) return invoke("diagnostic_log");
+  return Promise.resolve({ path: "", directory: "", exists: false, size: 0 });
+}
+
+/** Show the diagnostic log in the system file manager. */
+export function revealDiagnosticLog(): Promise<void> {
+  if (!isTauri()) throw new Error("Open the desktop app to see the diagnostic log.");
+  return invoke("reveal_diagnostic_log");
+}
+
+/** Record a front-end failure in the application log. */
+export async function logUiError(context: string, message: string): Promise<void> {
+  if (!isTauri()) return;
+  try {
+    await invoke("log_ui_error", { context, message });
+  } catch {
+    // Logging must never break the error path it was called from.
+  }
 }
 
 export function listKnownHosts(): Promise<KnownHost[]> {

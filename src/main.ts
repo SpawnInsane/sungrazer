@@ -25,12 +25,15 @@ import versionInfo from "./version.json";
 import { buildIssueUrl, detectPlatform, type FeedbackKind } from "./feedback";
 import { bindKnownHosts } from "./known-hosts";
 import { bindSettingsWindow } from "./settings-window";
+import { clampPasteDelay, countPasteLines, hasLineBreak, needsPasteConfirmation, shouldPacePaste, splitPasteLines } from "./paste";
 import { defaultLogSettings } from "./desktop";
 import type { LogSettings } from "./desktop";
 import { protocolInfo } from "./protocols";
 import { importLabel, importPercent, ringOffset, type ImportStage } from "./import-progress";
 import { describeCipher, describeKeyExchange } from "./session-cipher";
 import { importLogins } from "./import-logins";
+import { actionsForChord, chordFromEvent, loadBindings, type ShortcutBindings } from "./shortcuts";
+import { bindShortcutSettings } from "./shortcut-settings";
 
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 for (const item of document.querySelectorAll<HTMLElement>("[data-icon]")) {
@@ -86,10 +89,17 @@ async function loadSshCapabilities(): Promise<SshCapabilities | null> {
 }
 let libraryError = "";
 let layout: Layout = "tabs";
-let settings = readStored<TerminalSettings>(keys.settings, { theme: "dark", fontSize: 14, scrollback: 5000 });
+let settings = readStored<TerminalSettings>(keys.settings, { theme: "dark", fontSize: 14, scrollback: 5000, confirmMultilinePaste: true });
 let snapshots = readStored<Snapshot[]>(keys.snapshots, []);
 
 type SessionState = "starting" | "open" | "stopping" | "ended";
+
+/** A clipboard paste that is being sent one line at a time. */
+interface PasteJob {
+  cancelled: boolean;
+  timer: number;
+}
+
 interface Session extends SessionDescriptor {
   pane: HTMLElement;
   originalName: string;
@@ -115,6 +125,7 @@ interface Session extends SessionDescriptor {
   highlight: Highlighter;
   logonRunner: LogonRunner | null;
   pendingInitial: (() => void) | null;
+  pasteJob: PasteJob | null;
   decoder: TextDecoder;
 }
 const sessions: Session[] = [];
@@ -885,7 +896,7 @@ function openSession(endpoint: Endpoint | null, name: string, kind: SessionKind 
     profileId: endpoint && "id" in endpoint && typeof endpoint.id === "string" ? endpoint.id : null,
     usingVault: useVault && Boolean(endpoint?.credentialId),
     highlight: createHighlighter(() => keywords.rules()),
-    logonRunner: null, pendingInitial: null, decoder: new TextDecoder(),
+    logonRunner: null, pendingInitial: null, pasteJob: null, decoder: new TextDecoder(),
   };
   paneLabel.addEventListener("click", () => selectSession(session));
   bindContextMenu(paneLabel, paneLabel, (event, anchor) => showSessionMenu(event, anchor, session));
@@ -905,7 +916,12 @@ function openSession(endpoint: Endpoint | null, name: string, kind: SessionKind 
   terminal.open(surface);
   fitTerminals(true);
   if (!findBar.hidden) findInTerminal();
-  terminal.onData((text) => queueInput(session, new TextEncoder().encode(text)));
+  terminal.onData((text) => {
+    // Typing abandons a paced paste, so a long multiline paste can always be
+    // stopped from the keyboard.
+    cancelPasteJob(session);
+    queueInput(session, new TextEncoder().encode(text));
+  });
   terminal.onBinary((text) => queueInput(session, Uint8Array.from(text, (byte) => byte.charCodeAt(0))));
   terminal.onResize((size) => {
     if (session.id && !session.removed) {
@@ -989,6 +1005,7 @@ function endSession(session: Session, detail: string) {
   session.logonRunner?.cancel();
   session.logonRunner = null;
   session.pendingInitial = null;
+  cancelPasteJob(session);
   session.detail = detail;
   session.terminal.writeln(`\r\n[Sungrazer SSH] ${detail}`);
   renderSessions();
@@ -1014,6 +1031,7 @@ async function disconnect(session: Session) {
 async function removeSession(session: Session) {
   if (session.removed) return;
   session.removed = true;
+  cancelPasteJob(session);
   selectedSessions.delete(session);
   const index = sessions.indexOf(session);
   sessions.splice(index, 1);
@@ -1095,11 +1113,46 @@ const pasteDialog = element<HTMLDialogElement>("paste-dialog");
 const pasteText = element<HTMLTextAreaElement>("paste-text");
 const historyPicker = element<HTMLSelectElement>("composer-history");
 const rememberInput = element<HTMLInputElement>("remember-input");
+const pasteSummary = element("paste-summary");
+const pasteOptions = element("paste-options");
+const pasteSkipConfirm = element<HTMLInputElement>("paste-skip-confirm");
+const pasteDelayEnable = element<HTMLInputElement>("paste-delay-enable");
+const pasteDelay = element<HTMLInputElement>("paste-delay");
 let pasteSession: Session | null = null;
+let pasteMode = false;
+
+/** Multiline pastes are confirmed unless the operator turned the prompt off. */
+function confirmMultilinePaste(): boolean {
+  return settings.confirmMultilinePaste !== false;
+}
+
+function setConfirmMultilinePaste(value: boolean): void {
+  if (confirmMultilinePaste() === value) return;
+  settings = { ...settings, confirmMultilinePaste: value };
+  localStorage.setItem(keys.settings, JSON.stringify(settings));
+  const toggle = element<HTMLInputElement>("confirm-multiline-paste");
+  if (toggle) toggle.checked = value;
+}
+
+function refreshPasteSummary(): void {
+  if (!pasteMode || !pasteSession) return;
+  const text = pasteText.value;
+  const lines = countPasteLines(text);
+  const count = `${lines} ${lines === 1 ? "line" : "lines"} · ${text.length} characters.`;
+  if (!pasteSession.terminal.modes.bracketedPasteMode) {
+    pasteSummary.textContent = `${count} Each line runs when it is received.`;
+    return;
+  }
+  pasteSummary.textContent = pasteDelayEnable.checked
+    ? `${count} The application accepts bracketed paste, so a paced paste is sent line by line without bracketed framing.`
+    : `${count} The application accepts bracketed paste, so the clipboard is sent as one block.`;
+}
+
 function reviewInput(session: Session, text = "", paste = false, commandName?: string) {
   pasteSession = session;
+  pasteMode = paste;
   pasteText.value = text;
-  element("paste-title").textContent = commandName ? `Review ${commandName}` : paste ? "Review multiline paste" : "Compose terminal input";
+  element("paste-title").textContent = commandName ? `Review ${commandName}` : paste ? "Confirm multi-line paste" : "Compose terminal input";
   element("paste-confirm").textContent = paste ? "Paste" : "Send";
   element("paste-target").textContent = `Target: ${session.name} · ${destination(session)}`;
   rememberInput.checked = false;
@@ -1108,9 +1161,28 @@ function reviewInput(session: Session, text = "", paste = false, commandName?: s
   historyPicker.replaceChildren(new Option("Choose recent input", ""), ...session.inputHistory.map((item, index) =>
     new Option(item.split(/\r?\n/, 1)[0].slice(0, 75) || `Entry ${index + 1}`, String(index)),
   ));
+  // A paced paste is sent line by line, so it also drops the bracketed framing
+  // an application asked for; the operator can still choose it here.
+  pasteOptions.hidden = !paste;
+  pasteSummary.hidden = !paste;
+  pasteSkipConfirm.checked = false;
+  pasteDelayEnable.checked = false;
+  pasteDelayEnable.disabled = false;
+  pasteDelay.value = "0";
+  pasteDelay.disabled = true;
+  refreshPasteSummary();
   pasteDialog.showModal();
   pasteText.focus();
 }
+pasteText.addEventListener("input", refreshPasteSummary);
+pasteDelayEnable.addEventListener("change", () => {
+  pasteDelay.disabled = !pasteDelayEnable.checked;
+  refreshPasteSummary();
+  if (!pasteDelay.disabled) {
+    pasteDelay.focus();
+    pasteDelay.select();
+  }
+});
 historyPicker.addEventListener("change", () => {
   if (!pasteSession || historyPicker.value === "") return;
   pasteText.value = pasteSession.inputHistory[Number(historyPicker.value)] ?? "";
@@ -1119,30 +1191,136 @@ historyPicker.addEventListener("change", () => {
 element("compose-terminal").addEventListener("click", () => {
   if (active?.state === "open") reviewInput(active);
 });
+
+function cancelPasteJob(session: Session): void {
+  const job = session.pasteJob;
+  if (!job) return;
+  session.pasteJob = null;
+  job.cancelled = true;
+  if (job.timer) window.clearTimeout(job.timer);
+  job.timer = 0;
+}
+
+/** Send clipboard text, one line per timer tick once a delay is set. */
+function applyPaste(session: Session, text: string, delayMs: number): void {
+  if (session.state !== "open" || session.removed || !text) return;
+  cancelPasteJob(session);
+  const chunks = splitPasteLines(text);
+  // A paced paste is written line by line, which also bypasses bracketed paste;
+  // the operator opted into that by setting a delay.
+  const delay = clampPasteDelay(delayMs);
+  if (!shouldPacePaste(chunks, delay)) {
+    session.terminal.paste(text);
+    return;
+  }
+  const job: PasteJob = { cancelled: false, timer: 0 };
+  const encoder = new TextEncoder();
+  const finish = () => {
+    if (job.timer) window.clearTimeout(job.timer);
+    job.timer = 0;
+    if (session.pasteJob === job) session.pasteJob = null;
+  };
+  const step = () => {
+    job.timer = 0;
+    if (job.cancelled || session.removed || session.state !== "open") {
+      finish();
+      return;
+    }
+    const line = chunks.shift();
+    if (line === undefined) {
+      finish();
+      return;
+    }
+    queueInput(session, encoder.encode(line));
+    if (!chunks.length) {
+      finish();
+      return;
+    }
+    job.timer = window.setTimeout(step, delay);
+  };
+  session.pasteJob = job;
+  step();
+}
+
 panes.addEventListener("paste", (event) => {
-  const text = event.clipboardData?.getData("text") ?? "";
   const session = sessions.find((entry) => event.target instanceof Node && entry.pane.contains(event.target));
-  if (!session || session.state !== "open" || !/[\r\n]/.test(text)) return;
+  if (!session || session.state !== "open") return;
+  const text = event.clipboardData?.getData("text") ?? "";
+  // A single-line paste is ordinary typing, and an unconfirmed paste stays with
+  // xterm, which wraps and normalises the text itself.
+  if (text && !hasLineBreak(text)) return;
+  if (text && !confirmMultilinePaste()) return;
+  // The Windows webview can fire a paste with no readable payload at all; the
+  // text is then fetched from the clipboard instead of being pasted unconfirmed.
   event.preventDefault();
   event.stopImmediatePropagation();
-  reviewInput(session, text, true);
+  void pasteClipboard(session, text);
 }, { capture: true });
+
+/** Clipboard text: the backend first, then the webview's clipboard API. */
+async function readClipboardText(): Promise<string | null> {
+  try {
+    const text = await desktop.readClipboard();
+    if (text) return text;
+  } catch {
+    // Not the desktop app, or the platform has no backend reader.
+  }
+  try {
+    return await navigator.clipboard.readText();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Run the confirmed paste flow for clipboard text. `known` is the payload a
+ * paste event carried, or empty when the webview delivered none.
+ */
+async function pasteClipboard(session: Session, known: string): Promise<void> {
+  let text = known;
+  if (!text) {
+    const read = await readClipboardText();
+    if (read === null) {
+      message("Could not read the clipboard. Try Ctrl+V to paste.");
+      return;
+    }
+    text = read;
+  }
+  if (!text || session.removed || session.state !== "open") return;
+  // Confirmation covers every multiline paste. Bracketed paste only decides
+  // whether the text can be paced line by line, which the dialog handles.
+  if (needsPasteConfirmation(text, confirmMultilinePaste())) {
+    reviewInput(session, text, true);
+    return;
+  }
+  applyPaste(session, text, 0);
+}
+
 element("paste-confirm").addEventListener("click", () => {
   const session = pasteSession;
   const text = pasteText.value;
   const remember = rememberInput.checked;
+  const paste = pasteMode;
+  const skipPrompt = paste && pasteSkipConfirm.checked;
+  const delay = paste && pasteDelayEnable.checked ? clampPasteDelay(pasteDelay.valueAsNumber) : 0;
   pasteDialog.close();
   if (session?.state === "open" && !session.removed) {
     if (remember && text.trim()) {
       session.inputHistory = [text, ...session.inputHistory.filter((entry) => entry !== text)].slice(0, 30);
     }
-    session.terminal.paste(text);
+    if (paste) {
+      if (skipPrompt) setConfirmMultilinePaste(false);
+      applyPaste(session, text, delay);
+    } else {
+      session.terminal.paste(text);
+    }
     session.terminal.focus();
   }
 });
 pasteDialog.addEventListener("close", () => {
   pasteText.value = "";
   pasteSession = null;
+  pasteMode = false;
 });
 
 const renameTabDialog = element<HTMLDialogElement>("rename-tab-dialog");
@@ -1246,9 +1424,12 @@ function showTerminalMenu(event: MouseEvent | KeyboardEvent, anchor: HTMLElement
       { label: "Copy selection", disabled: !selection, run: () => navigator.clipboard.writeText(selection) },
       { label: "Review clipboard paste…", disabled: session.state !== "open", run: async () => {
         assertSessionReady(session);
-        const text = await navigator.clipboard.readText();
+        const text = await readClipboardText();
         assertSessionReady(session);
+        // A menu paste always shows its destination, whatever the keyboard
+        // paste preference says.
         if (text) reviewInput(session, text, true);
+        else message("Could not read the clipboard.");
       } },
       { label: "Select all output", run: () => {
         if (!session.removed) session.terminal.selectAll();
@@ -1938,6 +2119,7 @@ const selectedTheme = element<HTMLSelectElement>("terminal-theme");
 const fontSize = element<HTMLInputElement>("terminal-font-size");
 const scrollback = element<HTMLInputElement>("terminal-scrollback");
 const reopenDevices = element<HTMLInputElement>("reopen-devices");
+const confirmPaste = element<HTMLInputElement>("confirm-multiline-paste");
 
 function clampSetting(value: number, fallback: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return fallback;
@@ -1949,6 +2131,7 @@ function refreshTerminalSettings(): void {
   fontSize.value = String(settings.fontSize);
   scrollback.value = String(settings.scrollback);
   reopenDevices.checked = Boolean(settings.reopenDevices);
+  confirmPaste.checked = confirmMultilinePaste();
 }
 
 function applyTerminalSettings(): void {
@@ -1957,6 +2140,7 @@ function applyTerminalSettings(): void {
     fontSize: clampSetting(fontSize.valueAsNumber, settings.fontSize, 10, 32),
     scrollback: clampSetting(scrollback.valueAsNumber, settings.scrollback, 100, 128000),
     reopenDevices: reopenDevices.checked,
+    confirmMultilinePaste: confirmPaste.checked,
   };
   fontSize.value = String(settings.fontSize);
   scrollback.value = String(settings.scrollback);
@@ -1967,7 +2151,7 @@ function applyTerminalSettings(): void {
 }
 
 // Terminal settings apply as soon as each control changes; there is no Apply button.
-for (const input of [selectedTheme, fontSize, scrollback, reopenDevices]) {
+for (const input of [selectedTheme, fontSize, scrollback, reopenDevices, confirmPaste]) {
   input.addEventListener("change", applyTerminalSettings);
 }
 
@@ -1982,6 +2166,49 @@ systemTheme.addEventListener("change", () => {
     updateTerminalSettings();
   }
 });
+
+const diagnosticPath = element<HTMLInputElement>("diagnostic-log-path");
+const diagnosticStatus = element("diagnostic-log-status");
+
+function logSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function refreshDiagnostics() {
+  diagnosticStatus.textContent = "Loading…";
+  try {
+    const info = await desktop.diagnosticLog();
+    diagnosticPath.value = info.path;
+    diagnosticStatus.textContent = info.exists
+      ? `${logSize(info.size)}, newest records last`
+      : "The log is created on the next launch or error.";
+  } catch (error) {
+    diagnosticStatus.textContent = errorMessage(error);
+  }
+}
+
+element("reveal-diagnostic-log").addEventListener("click", async () => {
+  try {
+    await desktop.revealDiagnosticLog();
+  } catch (error) {
+    diagnosticStatus.textContent = errorMessage(error);
+  }
+});
+
+window.addEventListener("error", (event) => {
+  void desktop.logUiError("window", `${event.message} (${event.filename}:${event.lineno}:${event.colno})`);
+});
+window.addEventListener("unhandledrejection", (event) => {
+  void desktop.logUiError("promise", errorMessage(event.reason));
+});
+
+let shortcutBindings: ShortcutBindings = loadBindings(readStored(keys.shortcuts, null));
+const shortcutSettings = bindShortcutSettings({
+  onChange: (next) => { shortcutBindings = next; },
+});
+shortcutBindings = shortcutSettings.bindings;
 
 const settingsHandle = bindSettingsWindow({
   dialog: settingsWindow,
@@ -2000,6 +2227,8 @@ const settingsHandle = bindSettingsWindow({
     else if (sectionId === "keywords") keywordEditor.open();
     else if (sectionId === "vault") credentialVault.open();
     else if (sectionId === "known-hosts") knownHosts.open();
+    else if (sectionId === "diagnostics") void refreshDiagnostics();
+    else if (sectionId === "shortcuts") shortcutSettings.refresh();
   },
 });
 
@@ -2102,19 +2331,149 @@ document.addEventListener("click", (event) => {
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-dismiss]")) {
   button.addEventListener("click", () => element<HTMLDialogElement>(button.dataset.dismiss!).close());
 }
+/** True for typing surfaces whose own copy/paste and key handling must win. */
+function isTextEntry(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  // xterm keeps focus in a hidden textarea; terminal shortcuts must still run.
+  if (target.classList.contains("xterm-helper-textarea")) return false;
+  return target.isContentEditable
+    || target instanceof HTMLInputElement
+    || target instanceof HTMLTextAreaElement
+    || target instanceof HTMLSelectElement;
+}
+
+function stepTab(offset: number): void {
+  if (sessions.length < 2) return;
+  const index = active ? sessions.indexOf(active) : -1;
+  selectSession(sessions[(index + offset + sessions.length) % sessions.length]);
+}
+
+function selectTab(number: number): void {
+  const session = sessions[number - 1];
+  if (session) selectSession(session);
+}
+
+const zoomBases = new WeakMap<Session, number>();
+
+/** Zoom changes the rendered font only; the saved terminal preference is untouched. */
+function zoomTerminals(step: number | null): void {
+  if (!sessions.length) { message("Open a session before zooming."); return; }
+  let width = settings.fontSize;
+  for (const session of sessions) {
+    const base = zoomBases.get(session) ?? (Number(session.terminal.options.fontSize) || settings.fontSize);
+    zoomBases.set(session, base);
+    width = step === null ? base : Math.min(32, Math.max(10, base + step));
+    session.terminal.options.fontSize = width;
+  }
+  fitTerminals();
+  message(step === null ? "Zoom reset." : `Font size ${width}px.`);
+}
+
+async function toggleFullScreen(): Promise<void> {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch (error: unknown) {
+    message(errorMessage(error));
+  }
+}
+
+function copySelection(): void {
+  const text = active?.terminal.getSelection() ?? "";
+  if (!text) { message("Select text in the terminal before copying."); return; }
+  void navigator.clipboard.writeText(text)
+    .then(() => message("Copied the selection."))
+    .catch((error: unknown) => message(errorMessage(error)));
+}
+
+function openCommandFor(scope: SendScope): void {
+  const picker = element<HTMLSelectElement>("command-target");
+  if (picker.value === scope) commandWindow.toggle(true);
+  else {
+    picker.value = scope;
+    picker.dispatchEvent(new Event("change"));
+  }
+}
+
+/** Actions a shortcut can run. Each tolerates having no active session. */
+const shortcutActions: Record<string, () => void> = {
+  "session.connect": () => showDialog("device"),
+  "session.express": () => showDialog("quick"),
+  "session.localShell": () => openSession(null, "Local shell", "local"),
+  "session.sftp": () => {
+    if (!active?.endpoint) { message("Open a saved SSH session first."); return; }
+    openSession(active.endpoint, active.name, "sftp", null, active.usingVault);
+  },
+  "session.reconnect": () => { if (active) reconnectSession(active); },
+  "session.reconnectAll": () => {
+    const targets = sessions.filter((session) => session.state === "ended");
+    if (!targets.length) { message("No ended tabs to reconnect."); return; }
+    const slots = availableSessionSlots();
+    if (slots <= 0) { message("Close a tab before reconnecting."); return; }
+    for (const session of targets.slice(0, slots)) reconnectSession(session);
+  },
+  "session.disconnect": () => { if (active?.state === "open") void disconnect(active); },
+  "session.disconnectAll": () => {
+    for (const session of sessions.filter((candidate) => candidate.state === "open")) void disconnect(session);
+  },
+  "session.clone": () => {
+    if (!active) return;
+    if (availableSessionSlots() <= 0) { message("Close a tab before cloning."); return; }
+    openSession(active.endpoint, active.name, active.kind, active.serial ?? null, active.usingVault);
+  },
+  "session.activeList": () => element<HTMLButtonElement>("manage-sessions").click(),
+  "tab.next": () => stepTab(1),
+  "tab.previous": () => stepTab(-1),
+  "tab.close": () => { if (active) void removeSession(active); },
+  "tab.select1": () => selectTab(1),
+  "tab.select2": () => selectTab(2),
+  "tab.select3": () => selectTab(3),
+  "tab.select4": () => selectTab(4),
+  "tab.select5": () => selectTab(5),
+  "tab.select6": () => selectTab(6),
+  "tab.select7": () => selectTab(7),
+  "tab.select8": () => selectTab(8),
+  "tab.select9": () => selectTab(9),
+  "tab.select0": () => selectTab(10),
+  "terminal.copy": copySelection,
+  "terminal.paste": () => {
+    if (!active) return;
+    if (active.state !== "open") { message("Open a session before pasting."); return; }
+    void pasteClipboard(active, "");
+  },
+  "terminal.selectAll": () => active?.terminal.selectAll(),
+  "terminal.find": () => showFind(),
+  "terminal.clear": () => active?.terminal.clear(),
+  "terminal.reset": () => active?.terminal.reset(),
+  "view.zoomIn": () => zoomTerminals(1),
+  "view.zoomOut": () => zoomTerminals(-1),
+  "view.zoomReset": () => zoomTerminals(null),
+  "view.fullScreen": () => void toggleFullScreen(),
+  "view.sidebar": () => sidebarLayout?.toggle(),
+  "view.commandWindow": () => commandWindow.toggle(),
+  "command.active": () => openCommandFor("active"),
+  "command.visible": () => openCommandFor("visible"),
+  "command.all": () => openCommandFor("all"),
+  "app.settings": () => openSettings(),
+};
+
+const textEntrySensitive = new Set(["terminal.copy", "terminal.paste", "terminal.selectAll"]);
+
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && toolsMenu.open) toolsMenu.open = false;
-  if ((event.ctrlKey || event.metaKey) && event.key === "," && !document.querySelector("dialog[open]")) {
-    event.preventDefault();
-    openSettings();
-  }
-  if (((event.ctrlKey && event.shiftKey) || event.metaKey) && event.key.toLowerCase() === "f" && active
-    && !document.querySelector("dialog[open]")) {
-    event.preventDefault();
-    showFind();
-  }
-}, { capture: true });
-findBar.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented) return;
+  // A modal dialog, including the shortcut recorder, owns the keyboard.
+  if (document.querySelector("dialog[open]")) return;
+  const chord = chordFromEvent(event);
+  if (!chord) return;
+  const action = actionsForChord(shortcutBindings, chord).find((id) => shortcutActions[id]);
+  if (!action) return;
+  // Text fields keep their own copy, paste and select-all behaviour.
+  if (isTextEntry(event.target) && textEntrySensitive.has(action)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  shortcutActions[action]();
+}, { capture: true });findBar.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeFind();
 });
 
@@ -2210,7 +2569,7 @@ const commandLibrary = bindCommandLibrary(() => {
     : null;
 });
 bindContextMenuControls();
-bindSidebarLayout();
+const sidebarLayout = bindSidebarLayout();
 bindButtonBar({ send: sendToScope });
 const keywordEditor = bindKeywordEditor();
 const knownHosts = bindKnownHosts();

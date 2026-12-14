@@ -671,6 +671,12 @@ impl Sessions {
 
     pub fn close_all(&self) {
         if let Ok(mut sessions) = self.0.lock() {
+            if !sessions.is_empty() {
+                crate::diagnostics::info_message(
+                    "ssh",
+                    format!("Closing {} session(s) because the window closed", sessions.len()),
+                );
+            }
             for session in sessions.values_mut() {
                 let _ = session.stop.stop();
                 if let Ok(mut log) = session.log.lock()
@@ -754,8 +760,23 @@ pub async fn start_session(
                 } else {
                     endpoint.ok_or("Enter a remote destination.")?
                 }
-                .validated()?;
+                .validated()
+                .map_err(|err| {
+                    crate::diagnostics::warn("ssh", &err);
+                    err
+                })?;
                 let host = endpoint.host.clone();
+                crate::diagnostics::info_message(
+                    "ssh",
+                    format!(
+                        "Starting {} session to {}@{}:{} (saved login: {})",
+                        kind.label(),
+                        if endpoint.username.is_empty() { "-" } else { &endpoint.username },
+                        endpoint.host,
+                        endpoint.port.unwrap_or(22),
+                        use_vault
+                    ),
+                );
                 let kex = endpoint.resolved_kex(crate::post_quantum::capabilities())?;
                 if use_vault {
                     let id = endpoint
@@ -764,7 +785,14 @@ pub async fn start_session(
                     if !endpoint.options.jump_host.is_empty() {
                         return Err("Use a manual connection for a device with a jump host.".into());
                     }
-                    let (username, password) = app.state::<Vault>().resolve(id)?;
+                    let (username, password) =
+                        app.state::<Vault>().resolve(id).map_err(|err| {
+                            crate::diagnostics::warn(
+                                "ssh",
+                                format!("Saved login for {}: {err}", endpoint.host),
+                            );
+                            err
+                        })?;
                     if !username.is_empty() {
                         endpoint.username = username;
                     }
@@ -794,7 +822,15 @@ pub async fn start_session(
                                 .show(move |accepted| {
                                     let _ = respond.send(accepted);
                                 });
-                            response.recv_timeout(timeout).unwrap_or(false)
+                            let accepted = response.recv_timeout(timeout).unwrap_or(false);
+                            crate::diagnostics::info_message(
+                                "ssh",
+                                format!(
+                                    "Host key prompt for {dialog_host}: {}",
+                                    if accepted { "accepted" } else { "declined" }
+                                ),
+                            );
+                            accepted
                         });
                     let build = move |legacy: bool| {
                         let mut command = endpoint.command_with_vault(kind, true, legacy, kex.as_deref());
@@ -1004,7 +1040,13 @@ fn start_process(
     }
 
     let (command, askpass) = build(false)?;
-    let mut spawned = spawn_pty(command, size, askpass)?;
+    let mut spawned = match spawn_pty(command, size, askpass) {
+        Ok(spawned) => spawned,
+        Err(err) => {
+            crate::diagnostics::error("ssh", format!("{host}: {err}"));
+            return Err(err);
+        }
+    };
 
     // Try the modern host-key algorithms first. Only when the server offers
     // nothing but legacy host keys do we drop to a single legacy retry, so a
@@ -1012,6 +1054,10 @@ fn start_process(
     let buffered = match classify_host_key_trial(&spawned.output) {
         Trial::Proceed(prefix) => prefix,
         Trial::Legacy => {
+            crate::diagnostics::info_message(
+                "ssh",
+                format!("{host}: server offers only legacy host keys; retrying once with ssh-rsa"),
+            );
             let _ = spawned.child.kill();
             let _ = spawned.child.wait();
             drop(spawned);
@@ -1049,21 +1095,33 @@ fn start_process(
                 writer: writer.clone(),
                 stop: SessionStop::Process(killer),
                 log: log.clone(),
-                host,
+                host: host.clone(),
                 telnet: None,
                 _askpass: askpass,
             },
         );
     }
+    crate::diagnostics::info_message(
+        "ssh",
+        format!("Session {} opened to {host}", &id.simple().to_string()[..8]),
+    );
 
     let pump_state = state.clone();
     let pump_log = log.clone();
+    let pump_host = host.clone();
     let sink = output.clone();
     let pump = thread::Builder::new().name("ssh-output".into()).spawn(move || {
         let mut stream = DebugStream::new(verbose);
         let mut forward = |bytes: &[u8]| {
             let (visible, cipher) = stream.feed(bytes);
             if let Some(cipher) = cipher {
+                crate::diagnostics::info_message(
+                    "ssh",
+                    format!(
+                        "{}: kex {}, host key {}, cipher {} / {}",
+                        pump_host, cipher.kex, cipher.host_key, cipher.client_to_server, cipher.server_to_client
+                    ),
+                );
                 let _ = sink.send(SessionEvent::Cipher { cipher });
             }
             if !visible.is_empty() && !send_output(&sink, &pump_log, &visible) {
@@ -1100,6 +1158,13 @@ fn start_process(
         // ConPTY can keep its output pipe open until the master closes.
         waiter_state.remove(id);
         let _ = pump.join();
+        crate::diagnostics::info_message(
+            "ssh",
+            format!(
+                "Session {} closed after {host} exited ({status})",
+                &id.simple().to_string()[..8]
+            ),
+        );
         let _ = output.send(SessionEvent::Exit { status });
     });
     if let Err(err) = waiter {
@@ -1181,6 +1246,7 @@ impl DebugStream {
 
 fn send_output(channel: &Channel<SessionEvent>, log: &SessionLog, bytes: &[u8]) -> bool {
     if let Err(message) = log_output(log, bytes) {
+        crate::diagnostics::warn("ssh", format!("Session transcript: {message}"));
         let _ = channel.send(SessionEvent::LogError { message });
     }
     channel
@@ -1307,8 +1373,15 @@ pub fn start_serial_session(
     if sessions.len() >= 16 {
         return Err("Close an open session before starting another.".into());
     }
-    let port = options.open()?;
+    let port = options.open().map_err(|err| {
+        crate::diagnostics::error("ssh", &err);
+        err
+    })?;
     let host = format!("serial {}", options.port.trim());
+    crate::diagnostics::info_message(
+        "ssh",
+        format!("Opening {host} at {} baud", options.baud),
+    );
     let writer = port.try_clone().map_err(|err| err.to_string())?;
     let cancelled = Arc::new(AtomicBool::new(false));
     let log = SessionLog::default();
@@ -1320,13 +1393,18 @@ pub fn start_serial_session(
             writer: Arc::new(Mutex::new(Box::new(writer))),
             stop: SessionStop::Serial(cancelled.clone()),
             log: log.clone(),
-            host,
+            host: host.clone(),
             telnet: None,
             _askpass: None,
         },
     );
     drop(sessions);
+    crate::diagnostics::info_message(
+        "ssh",
+        format!("Session {} opened to {host}", &id.simple().to_string()[..8]),
+    );
 
+    let worker_host = host;
     let reader_state = state.inner().clone();
     let worker = thread::Builder::new()
         .name("serial-output".into())
@@ -1356,6 +1434,13 @@ pub fn start_serial_session(
             }
             drop(port);
             reader_state.remove(id);
+            crate::diagnostics::info_message(
+                "ssh",
+                format!(
+                    "Session {} closed after {worker_host} ended ({status})",
+                    &id.simple().to_string()[..8]
+                ),
+            );
             let _ = output.send(SessionEvent::Exit { status });
         });
     if let Err(err) = worker {
@@ -1406,8 +1491,19 @@ pub fn start_network_session(
         .map_or("xterm-256color", |term| term.as_str())
         .to_owned();
     let address = resolve_address(&endpoint.host, port)?;
-    let stream = TcpStream::connect_timeout(&address, Duration::from_secs(15))
-        .map_err(|err| format!("Could not connect to {}:{port}: {err}", endpoint.host))?;
+    crate::diagnostics::info_message(
+        "ssh",
+        format!(
+            "Connecting {} session to {}:{port}",
+            options.kind.label(),
+            endpoint.host
+        ),
+    );
+    let stream = TcpStream::connect_timeout(&address, Duration::from_secs(15)).map_err(|err| {
+        let message = format!("Could not connect to {}:{port}: {err}", endpoint.host);
+        crate::diagnostics::error("ssh", &message);
+        message
+    })?;
     let _ = stream.set_nodelay(true);
     let mut reader = stream.try_clone().map_err(|err| err.to_string())?;
     let mut raw_writer = stream.try_clone().map_err(|err| err.to_string())?;
@@ -1430,6 +1526,7 @@ pub fn start_network_session(
     }
     let id = Uuid::new_v4();
     let log = SessionLog::default();
+    let host = endpoint.host.clone();
     let writer: Arc<Mutex<Box<dyn Write + Send>>> = Arc::new(Mutex::new(Box::new(raw_writer)));
     sessions.insert(
         id,
@@ -1445,6 +1542,14 @@ pub fn start_network_session(
     );
     drop(sessions);
 
+    crate::diagnostics::info_message(
+        "ssh",
+        format!(
+            "Session {} opened to {host}:{port}",
+            &id.simple().to_string()[..8]
+        ),
+    );
+    let worker_host = format!("{host}:{port}");
     let reader_state = state.inner().clone();
     let writer_sink = writer.clone();
     let worker = thread::Builder::new()
@@ -1488,6 +1593,13 @@ pub fn start_network_session(
                 }
             }
             reader_state.remove(id);
+            crate::diagnostics::info_message(
+                "ssh",
+                format!(
+                    "Session {} closed after {worker_host} ended ({status})",
+                    &id.simple().to_string()[..8]
+                ),
+            );
             let _ = output.send(SessionEvent::Exit { status });
         });
     if let Err(err) = worker {
@@ -1533,8 +1645,17 @@ pub fn set_session_logging(
         return Ok(Some(writer.path().to_string_lossy().into_owned()));
     }
     let directory = app.path().app_log_dir().map_err(|err| err.to_string())?;
-    let writer = LogWriter::open(&directory, id, &host, &settings.unwrap_or_default())?;
+    let writer = LogWriter::open(&directory, id, &host, &settings.unwrap_or_default()).map_err(
+        |err| {
+            crate::diagnostics::warn("ssh", format!("Session log for {host}: {err}"));
+            err
+        },
+    )?;
     let path = writer.path().to_string_lossy().into_owned();
+    crate::diagnostics::info_message(
+        "ssh",
+        format!("Recording the {host} session transcript to {path}"),
+    );
     *log = Some(writer);
     Ok(Some(path))
 }
@@ -1601,7 +1722,17 @@ pub fn resize_session(
 
 #[tauri::command]
 pub fn close_session(state: tauri::State<'_, Sessions>, id: Uuid) -> Result<(), String> {
-    state.close(id)
+    let short = &id.simple().to_string()[..8];
+    match state.close(id) {
+        Ok(()) => {
+            crate::diagnostics::info_message("ssh", format!("Session {short} closed by the operator"));
+            Ok(())
+        }
+        Err(err) => {
+            crate::diagnostics::warn("ssh", format!("Session {short}: {err}"));
+            Err(err)
+        }
+    }
 }
 
 #[cfg(test)]

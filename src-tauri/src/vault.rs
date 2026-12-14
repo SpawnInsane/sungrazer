@@ -461,15 +461,26 @@ fn keyring_error(error: keyring::Error) -> String {
     }
 }
 
+/// Report a vault failure to the diagnostic log. Callers log only the curated
+/// error text, never a password or a password-shaped field.
+fn logged<T>(context: &str, result: Result<T, String>) -> Result<T, String> {
+    if let Err(err) = &result {
+        crate::diagnostics::warn("vault", format!("{context}: {err}"));
+    }
+    result
+}
+
 #[tauri::command]
 pub fn list_credentials(app: tauri::AppHandle) -> Result<Vec<Credential>, String> {
-    let vault = app.state::<Vault>();
-    // Drop session logins whose devices are gone before offering the list.
-    let referenced = app
-        .state::<crate::profiles::Profiles>()
-        .referenced_credentials()?;
-    vault.prune(&referenced)?;
-    vault.read()
+    logged("Listing saved logins", (|| {
+        let vault = app.state::<Vault>();
+        // Drop session logins whose devices are gone before offering the list.
+        let referenced = app
+            .state::<crate::profiles::Profiles>()
+            .referenced_credentials()?;
+        vault.prune(&referenced)?;
+        vault.read()
+    })())
 }
 
 #[tauri::command]
@@ -478,16 +489,22 @@ pub async fn save_credential(
     id: Option<Uuid>,
     fields: CredentialFields,
 ) -> Result<Vec<Credential>, String> {
-    tauri::async_runtime::spawn_blocking(move || app.state::<Vault>().save(id, fields))
-        .await
-        .map_err(|_| "Could not complete the credential update.")?
+    logged(
+        "Saving a login",
+        tauri::async_runtime::spawn_blocking(move || app.state::<Vault>().save(id, fields))
+            .await
+            .map_err(|_| "Could not complete the credential update.".to_string())?,
+    )
 }
 
 #[tauri::command]
 pub async fn delete_credential(app: tauri::AppHandle, id: Uuid) -> Result<Vec<Credential>, String> {
-    tauri::async_runtime::spawn_blocking(move || app.state::<Vault>().remove(id))
-        .await
-        .map_err(|_| "Could not complete the credential removal.")?
+    logged(
+        "Removing a login",
+        tauri::async_runtime::spawn_blocking(move || app.state::<Vault>().remove(id))
+            .await
+            .map_err(|_| "Could not complete the credential removal.".to_string())?,
+    )
 }
 
 #[cfg(test)]
