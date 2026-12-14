@@ -126,6 +126,18 @@ export const settingsSections: SettingsSection[] = [
     ],
   },
   {
+    id: "diagnostics",
+    label: "Diagnostics",
+    group: "About",
+    icon: "list",
+    hint: "Application log for startup, connection, and update problems.",
+    terms: ["log", "logs", "troubleshoot", "troubleshooting", "support", "error", "crash", "diagnostics"],
+    items: [
+      { anchor: "diagnostic-log-path", label: "Log file", terms: ["path", "location", "file"] },
+      { anchor: "reveal-diagnostic-log", label: "Show in folder", terms: ["open", "reveal", "explorer", "finder"] },
+    ],
+  },
+  {
     id: "updates",
     label: "Updates",
     group: "About",
