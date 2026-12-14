@@ -28,6 +28,24 @@ const DEFAULT_ARCHIVES: usize = 5;
 /// Longest message written for one record; the rest is dropped.
 const MAX_MESSAGE_CHARS: usize = 4000;
 
+/// The version the product reports about itself: the workspace header, the
+/// update check and the README all read this file. `CARGO_PKG_VERSION` is not
+/// it — the crate stays at `0.1.0` and release builds inject the tag through
+/// `tauri build --config`, so a log built from `develop` would claim `0.1.0`
+/// while the window shows `v0.7.3`.
+const VERSION_FILE: &str = include_str!("../../src/version.json");
+
+/// The version string shown in the app, for the startup record.
+pub fn product_version() -> String {
+    #[derive(serde::Deserialize)]
+    struct VersionFile {
+        version: String,
+    }
+    serde_json::from_str::<VersionFile>(VERSION_FILE)
+        .map(|file| file.version)
+        .unwrap_or_else(|_| env!("CARGO_PKG_VERSION").to_owned())
+}
+
 /// Severity of a diagnostic record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -283,7 +301,7 @@ pub fn init(directory: &Path) -> Result<LogInfo, String> {
         "app",
         format!(
             "Sungrazer SSH {} started on {} {} (log: {})",
-            env!("CARGO_PKG_VERSION"),
+            product_version(),
             std::env::consts::OS,
             std::env::consts::ARCH,
             info.path
@@ -384,6 +402,16 @@ mod tests {
 
     fn read(path: &Path) -> String {
         fs::read_to_string(path).unwrap()
+    }
+
+    #[test]
+    fn the_logged_version_is_the_one_the_app_shows() {
+        // The startup record must name the version in the workspace header,
+        // not the crate's `0.1.0`, which release builds never ship.
+        let file: serde_json::Value =
+            serde_json::from_str(include_str!("../../src/version.json")).unwrap();
+        let shown = file["version"].as_str().unwrap();
+        assert_eq!(product_version(), shown);
     }
 
     #[test]
