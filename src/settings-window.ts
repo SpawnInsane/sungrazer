@@ -117,7 +117,7 @@ export const settingsSections: SettingsSection[] = [
     id: "known-hosts",
     label: "Known hosts",
     group: "Libraries",
-    icon: "lock",
+    icon: "shield",
     hint: "Review and remove entries from the OpenSSH known_hosts file.",
     terms: ["host key", "fingerprint", "known_hosts", "ssh", "trust"],
     items: [

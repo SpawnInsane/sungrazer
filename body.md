@@ -10,3 +10,4 @@
 - Copy and paste now ship with two accelerators each (a modern chord and a legacy one), and tabs can be switched and closed from the keyboard, matching the key map terminal operators already use.
 - A chord can belong to only one action: recording one that is already taken moves it, so two commands never fire together. Bindings are stored on this device, and **Reset all** brings back the defaults.
 - Copy, paste, and select-all keep their native behaviour in text fields and dialogs keep the keyboard while open, so shortcuts never interrupt typing.
+- Known hosts now has its own shield icon in the settings list instead of repeating the credential vault padlock.

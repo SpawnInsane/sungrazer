@@ -21,6 +21,16 @@ describe("Settings registry integrity", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("each settings group gives its sections distinct icons", () => {
+    // Icons are read within a group, so a repeat between groups is fine.
+    const seen = new Map<string, string>();
+    for (const section of settingsSections) {
+      const previous = seen.get(`${section.group}/${section.icon}`);
+      expect(previous).toBeUndefined();
+      seen.set(`${section.group}/${section.icon}`, section.id);
+    }
+  });
+
   it("section ids match pane markup", () => {
     for (const section of settingsSections) {
       expect(paneIds.has(section.id)).toBe(true);
