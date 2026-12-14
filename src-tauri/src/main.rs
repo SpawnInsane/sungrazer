@@ -3,6 +3,7 @@
 mod askpass;
 mod cipher;
 mod cli;
+mod clipboard;
 mod diagnostics;
 mod exports;
 mod known_hosts;
@@ -72,6 +73,7 @@ fn main() {
             settings_export::import_settings_logins,
             exports::save_text,
             exports::open_printable,
+            clipboard::read_clipboard_text,
             known_hosts::list_known_hosts,
             known_hosts::remove_known_host,
             post_quantum::ssh_capabilities,

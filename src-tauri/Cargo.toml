@@ -28,3 +28,6 @@ tauri-plugin-updater = { version = "2.14.1", default-features = false, features 
 tempfile = "3"
 uuid = { version = "1", features = ["serde", "v4"] }
 zeroize = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory"] }

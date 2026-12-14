@@ -269,7 +269,17 @@ in the terminal.
   reopening the last saved device tabs.
 - **Settings → Terminal** reopens saved SSH and SFTP device tabs at startup;
   this is off by default. Device and Express connect terminal preferences can
-  override appearance, scrollback, terminal size, and the SSH `TERM` value.
+  override appearance, scrollback, terminal size, and the SSH `TERM` value. The
+  same pane can stop the app from confirming a multiline paste.
+- Pasting text with line breaks opens **Confirm multi-line paste**, which shows
+  the destination and the clipboard contents, how many lines the paste would
+  run, and a **Do not show this dialog again** choice. Tick **Override line
+  send delay** to send the clipboard one line at a time at the chosen interval,
+  so a slow or busy console keeps up; pressing any key during that paced paste
+  stops the lines that are left. The dialog appears for every multiline paste,
+  including into an application that has enabled bracketed paste; there the
+  clipboard is sent as one block unless a line delay is set, which sends it
+  line by line without bracketed framing.
 - The **Command window** sends typed text or a saved command to the active
   session, the visible sessions, or every open session, and keeps a local
   history of what was sent.
