@@ -27,7 +27,12 @@ export function parseLayout(value: unknown): SidebarLayout {
 }
 
 /** Wires the Device Manager width, collapse and compact controls. */
-export function bindSidebarLayout() {
+export interface SidebarHandle {
+  /** Collapse or expand the sidebar without needing a pointer. */
+  toggle(): void;
+}
+
+export function bindSidebarLayout(): SidebarHandle | null {
   const found = {
     shell: document.querySelector<HTMLElement>(".app-shell"),
     sidebar: document.getElementById("session-sidebar"),
@@ -36,7 +41,7 @@ export function bindSidebarLayout() {
     collapse: document.getElementById("collapse-sidebar"),
     compact: document.getElementById("toggle-device-compact"),
   };
-  if (!found.shell || !found.sidebar || !found.resizer || !found.expand || !found.collapse || !found.compact) return;
+  if (!found.shell || !found.sidebar || !found.resizer || !found.expand || !found.collapse || !found.compact) return null;
   const { shell, sidebar, resizer, expand, collapse, compact } = found as {
     shell: HTMLElement; sidebar: HTMLElement; resizer: HTMLElement;
     expand: HTMLButtonElement; collapse: HTMLButtonElement; compact: HTMLButtonElement;
@@ -157,4 +162,14 @@ export function bindSidebarLayout() {
   applyWidth();
   applyCollapsed();
   applyCompact();
+
+  return {
+    toggle() {
+      layout.collapsed = !layout.collapsed;
+      applyCollapsed();
+      persist();
+      if (layout.collapsed) expand.focus();
+      else collapse.focus();
+    },
+  };
 }

@@ -39,6 +39,7 @@ export const keys = {
   sidebar: "sungrazer-ssh-sidebar-v1",
   keywords: "sungrazer-ssh-keywords-v1",
   updates: "sungrazer-ssh-updates-v1",
+  shortcuts: "sungrazer-ssh-shortcuts-v1",
 };
 
 export function readStored<T>(key: string, initial: T): T {
