@@ -367,6 +367,22 @@
                 <p class="settings-note">Changes apply immediately. A saved device can override these values with its own terminal preferences.</p>
               </div>
             </section>
+
+            <section class="settings-pane" id="settings-pane-shortcuts" data-settings-pane="shortcuts" aria-labelledby="settings-pane-shortcuts-title">
+              <header class="settings-pane-header">
+                <h3 id="settings-pane-shortcuts-title">Keyboard shortcuts</h3>
+                <p class="settings-pane-hint">Change the keys that drive sessions, tabs, and the terminal. Click a key to record a replacement; Backspace clears it, Esc cancels.</p>
+              </header>
+              <div class="settings-pane-body settings-pane-fill">
+                <div class="inline-controls">
+                  <input id="shortcut-filter" type="search" aria-label="Filter shortcuts" placeholder="Find a shortcut">
+                  <button type="button" class="button small secondary" id="shortcut-reset-all">Reset all</button>
+                </div>
+                <p id="shortcut-status" class="settings-status" role="status"></p>
+                <div id="shortcut-list" class="shortcut-list settings-scroll" aria-label="Shortcut actions"></div>
+                <p id="shortcut-empty" class="settings-note" role="status" hidden>No shortcuts match that search.</p>
+              </div>
+            </section>
             <section class="settings-pane" id="settings-pane-connection" data-settings-pane="connection" aria-labelledby="settings-pane-connection-title">
               <header class="settings-pane-header">
                 <h3 id="settings-pane-connection-title">Connection defaults</h3>

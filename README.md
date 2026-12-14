@@ -38,6 +38,7 @@ backend is Rust with Tauri 2 and the terminal front end is xterm.js.
 - [Quick start](#quick-start)
 - [Prominent features](#prominent-features)
 - [Finding everything else](#finding-everything-else)
+- [Keyboard shortcuts](#keyboard-shortcuts)
 - [Device library](#device-library)
 - [Import and export devices](#import-and-export-devices)
 - [Connection defaults](#connection-defaults)
@@ -120,14 +121,94 @@ platform requirements.
 The workspace header carries a **gear** button, a **Tools** menu, and a **Find**
 button. The gear opens a Settings window with a scrollable list of sections and a
 search field pinned at the top of that list; the sections are Terminal,
-Connection defaults, Command library, Keyword highlighting, Credential vault,
-Known hosts, Import and export, and Updates. Open it with the gear button or
+Keyboard shortcuts, Connection defaults, Command library, Keyword highlighting,
+Credential vault, Known hosts, Import and export, Diagnostics, and Updates. Open it with the gear button or
 **Ctrl+,**; terminal settings apply immediately. **Tools** holds the actions that
 work on the current workspace: local shells, serial consoles, the command
 window, the byte inspector, the input composer, session logs, transcripts, and
 the scratchpad. **Find**, or **Ctrl+Shift+F**, opens the terminal search bar.
 
 <p align="center"><img src="docs/media/settings-window.png" alt="The gear button opens the Settings window: a left rail lists settings sections, with a search field pinned at the top" width="820"></p>
+
+## Keyboard shortcuts
+
+Every command has an editable key. The defaults cover sessions and tabs, the
+terminal, the workspace, the command window, and Settings itself, using the
+accelerators a terminal operator expects.
+
+<p align="center"><img src="docs/media/keyboard-shortcuts.png" alt="The Keyboard shortcuts settings pane: grouped actions with their key capsules, a filter field, and Reset all" width="650"></p>
+
+**Sessions**
+
+| Action | Default keys |
+| --- | --- |
+| New device (add and connect) | Alt+C |
+| Express connect | Alt+Q |
+| Local shell | Alt+Shift+L |
+| SFTP session for the active tab | Alt+P |
+| Reconnect active tab | Alt+Shift+R |
+| Reconnect all ended tabs | Alt+A |
+| Disconnect active tab | Alt+D |
+| Disconnect all tabs | Alt+Shift+D |
+| Clone active tab | Alt+Shift+C |
+| Active sessions | Alt+Z |
+
+**Tabs**
+
+| Action | Default keys |
+| --- | --- |
+| Next tab | Ctrl+Tab |
+| Previous tab | Ctrl+Shift+Tab |
+| Close tab | Ctrl+F4 |
+| Select tab 1 to 9 | Alt+1 to Alt+9 |
+| Select tab 10 | Alt+0 |
+
+**Terminal**
+
+| Action | Default keys |
+| --- | --- |
+| Copy selection | Ctrl+Shift+C, Ctrl+Insert |
+| Paste | Ctrl+Shift+V, Shift+Insert |
+| Select all output | Ctrl+Shift+A |
+| Find in terminal | Ctrl+Shift+F |
+| Clear screen | Ctrl+Shift+K |
+| Reset terminal | Not assigned |
+
+**View**
+
+| Action | Default keys |
+| --- | --- |
+| Zoom in | Ctrl+= |
+| Zoom out | Ctrl+- |
+| Zoom reset | Ctrl+0 |
+| Full screen | Alt+Enter |
+| Toggle the Device Manager | Alt+M |
+| Command window | Alt+G |
+
+**Command window**
+
+| Action | Default keys |
+| --- | --- |
+| Send to the active session | Ctrl+Shift+T |
+| Send to visible sessions | Ctrl+Shift+B |
+| Send to all sessions | Ctrl+Shift+S |
+
+**Application**
+
+| Action | Default keys |
+| --- | --- |
+| Settings | Ctrl+, |
+
+To change one, open **Settings → Keyboard shortcuts** and click a key capsule,
+then press the replacement chord. **Backspace** clears the binding, **Esc**
+cancels, and **+** adds another binding to the same action. A chord that another
+action already uses moves to the action you are editing, so two commands never
+fire together. **Reset** restores one action and **Reset all** restores every
+default. Bindings are stored on this device.
+
+Shortcuts stay out of the way while you type: copy, paste, and select-all keep
+their normal behaviour in text fields, and a modal dialog owns the keyboard
+while it is open.
 
 ## Device library
 

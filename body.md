@@ -6,3 +6,7 @@
 - The README opens with the current stable and pre-release version, plus one badge for each installer platform that downloads it.
 - A diagnostic log now records startup, connection attempts, negotiated algorithms, update checks, and errors, and **Settings → Diagnostics** shows its path and reveals it in your file manager. It is separate from session transcripts and never contains passwords or key material.
 - The app icon no longer carries a white frame: the mark now has a transparent background, so it sits flush in the Windows taskbar and window title bar instead of inside a white square.
+- **Settings → Keyboard shortcuts** lists every action with its current keys and lets you record a replacement, clear a binding, or restore defaults. Actions cover sessions and tabs, the terminal, the workspace, the command window, and Settings itself.
+- Copy and paste now ship with two accelerators each (a modern chord and a legacy one), and tabs can be switched and closed from the keyboard, matching the key map terminal operators already use.
+- A chord can belong to only one action: recording one that is already taken moves it, so two commands never fire together. Bindings are stored on this device, and **Reset all** brings back the defaults.
+- Copy, paste, and select-all keep their native behaviour in text fields and dialogs keep the keyboard while open, so shortcuts never interrupt typing.

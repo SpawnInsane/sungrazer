@@ -32,6 +32,8 @@ import { protocolInfo } from "./protocols";
 import { importLabel, importPercent, ringOffset, type ImportStage } from "./import-progress";
 import { describeCipher, describeKeyExchange } from "./session-cipher";
 import { importLogins } from "./import-logins";
+import { actionsForChord, chordFromEvent, loadBindings, type ShortcutBindings } from "./shortcuts";
+import { bindShortcutSettings } from "./shortcut-settings";
 
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 for (const item of document.querySelectorAll<HTMLElement>("[data-icon]")) {
@@ -2202,6 +2204,12 @@ window.addEventListener("unhandledrejection", (event) => {
   void desktop.logUiError("promise", errorMessage(event.reason));
 });
 
+let shortcutBindings: ShortcutBindings = loadBindings(readStored(keys.shortcuts, null));
+const shortcutSettings = bindShortcutSettings({
+  onChange: (next) => { shortcutBindings = next; },
+});
+shortcutBindings = shortcutSettings.bindings;
+
 const settingsHandle = bindSettingsWindow({
   dialog: settingsWindow,
   rail: element("settings-sections"),
@@ -2220,6 +2228,7 @@ const settingsHandle = bindSettingsWindow({
     else if (sectionId === "vault") credentialVault.open();
     else if (sectionId === "known-hosts") knownHosts.open();
     else if (sectionId === "diagnostics") void refreshDiagnostics();
+    else if (sectionId === "shortcuts") shortcutSettings.refresh();
   },
 });
 
@@ -2322,19 +2331,149 @@ document.addEventListener("click", (event) => {
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-dismiss]")) {
   button.addEventListener("click", () => element<HTMLDialogElement>(button.dataset.dismiss!).close());
 }
+/** True for typing surfaces whose own copy/paste and key handling must win. */
+function isTextEntry(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  // xterm keeps focus in a hidden textarea; terminal shortcuts must still run.
+  if (target.classList.contains("xterm-helper-textarea")) return false;
+  return target.isContentEditable
+    || target instanceof HTMLInputElement
+    || target instanceof HTMLTextAreaElement
+    || target instanceof HTMLSelectElement;
+}
+
+function stepTab(offset: number): void {
+  if (sessions.length < 2) return;
+  const index = active ? sessions.indexOf(active) : -1;
+  selectSession(sessions[(index + offset + sessions.length) % sessions.length]);
+}
+
+function selectTab(number: number): void {
+  const session = sessions[number - 1];
+  if (session) selectSession(session);
+}
+
+const zoomBases = new WeakMap<Session, number>();
+
+/** Zoom changes the rendered font only; the saved terminal preference is untouched. */
+function zoomTerminals(step: number | null): void {
+  if (!sessions.length) { message("Open a session before zooming."); return; }
+  let width = settings.fontSize;
+  for (const session of sessions) {
+    const base = zoomBases.get(session) ?? (Number(session.terminal.options.fontSize) || settings.fontSize);
+    zoomBases.set(session, base);
+    width = step === null ? base : Math.min(32, Math.max(10, base + step));
+    session.terminal.options.fontSize = width;
+  }
+  fitTerminals();
+  message(step === null ? "Zoom reset." : `Font size ${width}px.`);
+}
+
+async function toggleFullScreen(): Promise<void> {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch (error: unknown) {
+    message(errorMessage(error));
+  }
+}
+
+function copySelection(): void {
+  const text = active?.terminal.getSelection() ?? "";
+  if (!text) { message("Select text in the terminal before copying."); return; }
+  void navigator.clipboard.writeText(text)
+    .then(() => message("Copied the selection."))
+    .catch((error: unknown) => message(errorMessage(error)));
+}
+
+function openCommandFor(scope: SendScope): void {
+  const picker = element<HTMLSelectElement>("command-target");
+  if (picker.value === scope) commandWindow.toggle(true);
+  else {
+    picker.value = scope;
+    picker.dispatchEvent(new Event("change"));
+  }
+}
+
+/** Actions a shortcut can run. Each tolerates having no active session. */
+const shortcutActions: Record<string, () => void> = {
+  "session.connect": () => showDialog("device"),
+  "session.express": () => showDialog("quick"),
+  "session.localShell": () => openSession(null, "Local shell", "local"),
+  "session.sftp": () => {
+    if (!active?.endpoint) { message("Open a saved SSH session first."); return; }
+    openSession(active.endpoint, active.name, "sftp", null, active.usingVault);
+  },
+  "session.reconnect": () => { if (active) reconnectSession(active); },
+  "session.reconnectAll": () => {
+    const targets = sessions.filter((session) => session.state === "ended");
+    if (!targets.length) { message("No ended tabs to reconnect."); return; }
+    const slots = availableSessionSlots();
+    if (slots <= 0) { message("Close a tab before reconnecting."); return; }
+    for (const session of targets.slice(0, slots)) reconnectSession(session);
+  },
+  "session.disconnect": () => { if (active?.state === "open") void disconnect(active); },
+  "session.disconnectAll": () => {
+    for (const session of sessions.filter((candidate) => candidate.state === "open")) void disconnect(session);
+  },
+  "session.clone": () => {
+    if (!active) return;
+    if (availableSessionSlots() <= 0) { message("Close a tab before cloning."); return; }
+    openSession(active.endpoint, active.name, active.kind, active.serial ?? null, active.usingVault);
+  },
+  "session.activeList": () => element<HTMLButtonElement>("manage-sessions").click(),
+  "tab.next": () => stepTab(1),
+  "tab.previous": () => stepTab(-1),
+  "tab.close": () => { if (active) void removeSession(active); },
+  "tab.select1": () => selectTab(1),
+  "tab.select2": () => selectTab(2),
+  "tab.select3": () => selectTab(3),
+  "tab.select4": () => selectTab(4),
+  "tab.select5": () => selectTab(5),
+  "tab.select6": () => selectTab(6),
+  "tab.select7": () => selectTab(7),
+  "tab.select8": () => selectTab(8),
+  "tab.select9": () => selectTab(9),
+  "tab.select0": () => selectTab(10),
+  "terminal.copy": copySelection,
+  "terminal.paste": () => {
+    if (!active) return;
+    if (active.state !== "open") { message("Open a session before pasting."); return; }
+    void pasteClipboard(active, "");
+  },
+  "terminal.selectAll": () => active?.terminal.selectAll(),
+  "terminal.find": () => showFind(),
+  "terminal.clear": () => active?.terminal.clear(),
+  "terminal.reset": () => active?.terminal.reset(),
+  "view.zoomIn": () => zoomTerminals(1),
+  "view.zoomOut": () => zoomTerminals(-1),
+  "view.zoomReset": () => zoomTerminals(null),
+  "view.fullScreen": () => void toggleFullScreen(),
+  "view.sidebar": () => sidebarLayout?.toggle(),
+  "view.commandWindow": () => commandWindow.toggle(),
+  "command.active": () => openCommandFor("active"),
+  "command.visible": () => openCommandFor("visible"),
+  "command.all": () => openCommandFor("all"),
+  "app.settings": () => openSettings(),
+};
+
+const textEntrySensitive = new Set(["terminal.copy", "terminal.paste", "terminal.selectAll"]);
+
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && toolsMenu.open) toolsMenu.open = false;
-  if ((event.ctrlKey || event.metaKey) && event.key === "," && !document.querySelector("dialog[open]")) {
-    event.preventDefault();
-    openSettings();
-  }
-  if (((event.ctrlKey && event.shiftKey) || event.metaKey) && event.key.toLowerCase() === "f" && active
-    && !document.querySelector("dialog[open]")) {
-    event.preventDefault();
-    showFind();
-  }
-}, { capture: true });
-findBar.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented) return;
+  // A modal dialog, including the shortcut recorder, owns the keyboard.
+  if (document.querySelector("dialog[open]")) return;
+  const chord = chordFromEvent(event);
+  if (!chord) return;
+  const action = actionsForChord(shortcutBindings, chord).find((id) => shortcutActions[id]);
+  if (!action) return;
+  // Text fields keep their own copy, paste and select-all behaviour.
+  if (isTextEntry(event.target) && textEntrySensitive.has(action)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  shortcutActions[action]();
+}, { capture: true });findBar.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeFind();
 });
 
@@ -2430,7 +2569,7 @@ const commandLibrary = bindCommandLibrary(() => {
     : null;
 });
 bindContextMenuControls();
-bindSidebarLayout();
+const sidebarLayout = bindSidebarLayout();
 bindButtonBar({ send: sendToScope });
 const keywordEditor = bindKeywordEditor();
 const knownHosts = bindKnownHosts();

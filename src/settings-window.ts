@@ -46,6 +46,19 @@ export const settingsSections: SettingsSection[] = [
     ],
   },
   {
+    id: "shortcuts",
+    label: "Keyboard shortcuts",
+    group: "App preferences",
+    icon: "keyboard",
+    hint: "Review, change, or reset the keys that drive sessions, tabs, and the terminal.",
+    terms: ["keyboard", "shortcut", "keybinding", "accelerator", "hotkey", "keys", "keymap"],
+    items: [
+      { anchor: "shortcut-filter", label: "Find a shortcut", terms: ["search", "filter", "keys"] },
+      { anchor: "shortcut-list", label: "Shortcut list", terms: ["actions", "keys", "bindings"] },
+      { anchor: "shortcut-reset-all", label: "Reset all shortcuts", terms: ["defaults", "restore"] },
+    ],
+  },
+  {
     id: "connection",
     label: "Connection defaults",
     group: "App preferences",
