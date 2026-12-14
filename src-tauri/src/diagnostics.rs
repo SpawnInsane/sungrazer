@@ -188,8 +188,7 @@ impl AppLog {
             }
         }
         self.file = Some(
-            OpenOptions::new()
-                .create(true)
+            log_options()
                 .write(true)
                 .truncate(true)
                 .open(&self.path)
@@ -241,15 +240,23 @@ impl AppLog {
     }
 }
 
-fn open_append(path: &Path) -> Result<File, String> {
+/// Open options every diagnostic file is created with: owner-only on Unix, so a
+/// fresh log after rotation cannot be stricter-umask-less readable than the one
+/// it replaced.
+fn log_options() -> OpenOptions {
     let mut options = OpenOptions::new();
-    options.create(true).append(true);
+    options.create(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
     options
+}
+
+fn open_append(path: &Path) -> Result<File, String> {
+    log_options()
+        .append(true)
         .open(path)
         .map_err(|err| format!("Could not open the diagnostic log: {err}"))
 }
@@ -496,6 +503,25 @@ mod tests {
             .collect();
         assert_eq!(archives.len(), 2, "{archives:?}");
         assert!(archives.iter().all(|name| name.starts_with("sungrazer-")));
+    }
+
+    /// SECURITY.md promises the diagnostic log is owner-only on Unix. The file
+    /// rotation starts is created by `rotate`, not by `open`, so it needs the
+    /// same 0o600 mode instead of the process umask's default.
+    #[cfg(unix)]
+    #[test]
+    fn a_rotated_log_stays_owner_only() {
+        let directory = tempfile::tempdir().unwrap();
+        // A one-byte limit rotates before the first record lands, so this looks
+        // at the file rotation created rather than the one open() created.
+        let mut log =
+            AppLog::open_with(directory.path(), Some(Level::Debug), 1, DEFAULT_ARCHIVES).unwrap();
+        log.write_at(Level::Info, "ssh", "rotated", at(9, 5, 0))
+            .unwrap();
+        let mode =
+            std::os::unix::fs::PermissionsExt::mode(&fs::metadata(log.path()).unwrap().permissions())
+                & 0o777;
+        assert_eq!(mode, 0o600, "rotated log is {mode:o}, not owner-only");
     }
 
     #[test]
