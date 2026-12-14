@@ -1,14 +1,1 @@
 # Release notes
-- Multiline clipboard pastes now open a **Confirm multi-line paste** dialog that shows the destination, the clipboard contents, and how many lines the paste would run. The prompt can be dismissed for good from the dialog, or switched off in **Settings → Terminal**, and a paste from the terminal context menu always shows its destination first.
-- The paste dialog can pace a paste one line at a time with an **Override line send delay** interval, so a slow or busy console keeps up; pressing any key stops the remaining lines. A remote application that enables bracketed paste receives the clipboard as one block, unless a line delay is set, which sends it line by line.
-- The app icon and README logo now carry the sungrazer mark: a comet whose tail curls into an S as it crosses a coronal sun, replacing the old terminal-prompt glyph.
-- The workspace header now carries the sungrazer mark beside the product name instead of a terminal glyph, and the README screenshots are re-shot to show it.
-- The README opens with the current stable and pre-release version, plus one badge for each installer platform that downloads it.
-- A diagnostic log now records startup, connection attempts, negotiated algorithms, update checks, and errors, and **Settings → Diagnostics** shows its path and reveals it in your file manager. It is separate from session transcripts and never contains passwords or key material.
-- The app icon no longer carries a white frame: the mark now has a transparent background, so it sits flush in the Windows taskbar and window title bar instead of inside a white square.
-- **Settings → Keyboard shortcuts** lists every action with its current keys and lets you record a replacement, clear a binding, or restore defaults. Actions cover sessions and tabs, the terminal, the workspace, the command window, and Settings itself.
-- Copy and paste now ship with two accelerators each (a modern chord and a legacy one), and tabs can be switched and closed from the keyboard, matching the key map terminal operators already use.
-- A chord can belong to only one action: recording one that is already taken moves it, so two commands never fire together. Bindings are stored on this device, and **Reset all** brings back the defaults.
-- Copy, paste, and select-all keep their native behaviour in text fields and dialogs keep the keyboard while open, so shortcuts never interrupt typing.
-- The diagnostic log now bounds its clipboard read to the block it locked and unlocks it on every path, replaces credential-shaped values with `[redacted]` before writing, keeps targets on one line, and starts a rotated file with the same owner-only permissions as a new one.
-- Known hosts now has its own shield icon in the settings list instead of repeating the credential vault padlock.
