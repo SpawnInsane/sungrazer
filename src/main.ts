@@ -1235,16 +1235,57 @@ function applyPaste(session: Session, text: string, delayMs: number): void {
 }
 
 panes.addEventListener("paste", (event) => {
-  const text = event.clipboardData?.getData("text") ?? "";
   const session = sessions.find((entry) => event.target instanceof Node && entry.pane.contains(event.target));
-  if (!session || session.state !== "open" || !hasLineBreak(text)) return;
-  // Bracketed paste mode and a disabled prompt both fall through to xterm,
-  // which wraps the text and normalises the line endings itself.
-  if (session.terminal.modes.bracketedPasteMode || !confirmMultilinePaste()) return;
+  if (!session || session.state !== "open") return;
+  const text = event.clipboardData?.getData("text") ?? "";
+  // A single-line paste is ordinary typing, and a bracketed or unconfirmed
+  // paste stays with xterm, which wraps and normalises the text itself.
+  if (text && !hasLineBreak(text)) return;
+  if (text && (session.terminal.modes.bracketedPasteMode || !confirmMultilinePaste())) return;
+  // The Windows webview can fire a paste with no readable payload at all; the
+  // text is then fetched from the clipboard instead of being pasted unconfirmed.
   event.preventDefault();
   event.stopImmediatePropagation();
-  reviewInput(session, text, true);
+  void pasteClipboard(session, text);
 }, { capture: true });
+
+/** Clipboard text: the backend first, then the webview's clipboard API. */
+async function readClipboardText(): Promise<string | null> {
+  try {
+    const text = await desktop.readClipboard();
+    if (text) return text;
+  } catch {
+    // Not the desktop app, or the platform has no backend reader.
+  }
+  try {
+    return await navigator.clipboard.readText();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Run the confirmed paste flow for clipboard text. `known` is the payload a
+ * paste event carried, or empty when the webview delivered none.
+ */
+async function pasteClipboard(session: Session, known: string): Promise<void> {
+  let text = known;
+  if (!text) {
+    const read = await readClipboardText();
+    if (read === null) {
+      message("Could not read the clipboard. Try Ctrl+V to paste.");
+      return;
+    }
+    text = read;
+  }
+  if (!text || session.removed || session.state !== "open") return;
+  if (confirmMultilinePaste() && hasLineBreak(text) && !session.terminal.modes.bracketedPasteMode) {
+    reviewInput(session, text, true);
+    return;
+  }
+  applyPaste(session, text, 0);
+}
+
 element("paste-confirm").addEventListener("click", () => {
   const session = pasteSession;
   const text = pasteText.value;
@@ -1373,11 +1414,12 @@ function showTerminalMenu(event: MouseEvent | KeyboardEvent, anchor: HTMLElement
       { label: "Copy selection", disabled: !selection, run: () => navigator.clipboard.writeText(selection) },
       { label: "Review clipboard paste…", disabled: session.state !== "open", run: async () => {
         assertSessionReady(session);
-        const text = await navigator.clipboard.readText();
+        const text = await readClipboardText();
         assertSessionReady(session);
         // A menu paste always shows its destination, whatever the keyboard
         // paste preference says.
         if (text) reviewInput(session, text, true);
+        else message("Could not read the clipboard.");
       } },
       { label: "Select all output", run: () => {
         if (!session.removed) session.terminal.selectAll();

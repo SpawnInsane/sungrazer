@@ -383,6 +383,16 @@ export function writeSession(id: string, bytes: Uint8Array): Promise<void> {
   return invoke("write_session", { id, bytes: Array.from(bytes) });
 }
 
+/**
+ * Read the system clipboard from the backend. The Windows webview can paste
+ * from its accelerator table without exposing the text to the page, so a paste
+ * it delivers still has to be readable for the multiline confirmation.
+ */
+export function readClipboard(): Promise<string> {
+  if (!isTauri()) return Promise.reject(new Error("Open the desktop app to read the clipboard."));
+  return invoke<string>("read_clipboard_text");
+}
+
 export function resizeSession(id: string, size: TerminalSize): Promise<void> {
   return invoke("resize_session", { id, ...size });
 }
