@@ -25,7 +25,7 @@ import versionInfo from "./version.json";
 import { buildIssueUrl, detectPlatform, type FeedbackKind } from "./feedback";
 import { bindKnownHosts } from "./known-hosts";
 import { bindSettingsWindow } from "./settings-window";
-import { clampPasteDelay, countPasteLines, hasLineBreak, shouldPacePaste, splitPasteLines } from "./paste";
+import { clampPasteDelay, countPasteLines, hasLineBreak, needsPasteConfirmation, shouldPacePaste, splitPasteLines } from "./paste";
 import { defaultLogSettings } from "./desktop";
 import type { LogSettings } from "./desktop";
 import { protocolInfo } from "./protocols";
@@ -1238,10 +1238,10 @@ panes.addEventListener("paste", (event) => {
   const session = sessions.find((entry) => event.target instanceof Node && entry.pane.contains(event.target));
   if (!session || session.state !== "open") return;
   const text = event.clipboardData?.getData("text") ?? "";
-  // A single-line paste is ordinary typing, and a bracketed or unconfirmed
-  // paste stays with xterm, which wraps and normalises the text itself.
+  // A single-line paste is ordinary typing, and an unconfirmed paste stays with
+  // xterm, which wraps and normalises the text itself.
   if (text && !hasLineBreak(text)) return;
-  if (text && (session.terminal.modes.bracketedPasteMode || !confirmMultilinePaste())) return;
+  if (text && !confirmMultilinePaste()) return;
   // The Windows webview can fire a paste with no readable payload at all; the
   // text is then fetched from the clipboard instead of being pasted unconfirmed.
   event.preventDefault();
@@ -1279,7 +1279,9 @@ async function pasteClipboard(session: Session, known: string): Promise<void> {
     text = read;
   }
   if (!text || session.removed || session.state !== "open") return;
-  if (confirmMultilinePaste() && hasLineBreak(text) && !session.terminal.modes.bracketedPasteMode) {
+  // Confirmation covers every multiline paste. Bracketed paste only decides
+  // whether the text can be paced line by line, which the dialog handles.
+  if (needsPasteConfirmation(text, confirmMultilinePaste())) {
     reviewInput(session, text, true);
     return;
   }

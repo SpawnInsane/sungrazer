@@ -276,9 +276,9 @@ in the terminal.
   run, and a **Do not show this dialog again** choice. Tick **Override line
   send delay** to send the clipboard one line at a time at the chosen interval,
   so a slow or busy console keeps up; pressing any key during that paced paste
-  stops the lines that are left. When the remote application has enabled
-  bracketed paste, the clipboard is sent as a single block instead, so the
-  dialog and the delay do not apply.
+  stops the lines that are left. The dialog appears for every multiline paste,
+  including into an application that has enabled bracketed paste; there the
+  clipboard is sent as one block, so only the per-line delay is unavailable.
 - The **Command window** sends typed text or a saved command to the active
   session, the visible sessions, or every open session, and keeps a local
   history of what was sent.

@@ -45,3 +45,13 @@ export function clampPasteDelay(value: number): number {
 export function shouldPacePaste(chunks: readonly string[], delayMs: number): boolean {
   return clampPasteDelay(delayMs) > 0 && chunks.length > 1;
 }
+
+/**
+ * Whether a paste needs the confirmation dialog. Every multiline paste does,
+ * including one going to an application that enabled bracketed paste: the
+ * prompt guards against running commands by accident, and bracketed paste only
+ * changes how the text is framed, not whether it can run lines.
+ */
+export function needsPasteConfirmation(text: string, promptEnabled: boolean): boolean {
+  return promptEnabled && hasLineBreak(text);
+}

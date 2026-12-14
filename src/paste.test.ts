@@ -3,6 +3,7 @@ import {
   clampPasteDelay,
   countPasteLines,
   hasLineBreak,
+  needsPasteConfirmation,
   normalizeLineBreaks,
   shouldPacePaste,
   splitPasteLines,
@@ -49,6 +50,12 @@ describe("multiline paste helpers", () => {
     expect(clampPasteDelay(12.6)).toBe(13);
     expect(clampPasteDelay(90_000)).toBe(60_000);
     expect(clampPasteDelay(Number.NaN)).toBe(0);
+  });
+
+  it("confirms every multiline paste while the prompt is enabled", () => {
+    expect(needsPasteConfirmation("show version", true)).toBe(false);
+    expect(needsPasteConfirmation("show version\nshow clock", true)).toBe(true);
+    expect(needsPasteConfirmation("show version\nshow clock", false)).toBe(false);
   });
 
   it("paces only when a delay is set and more than one line remains", () => {
