@@ -278,7 +278,8 @@ in the terminal.
   so a slow or busy console keeps up; pressing any key during that paced paste
   stops the lines that are left. The dialog appears for every multiline paste,
   including into an application that has enabled bracketed paste; there the
-  clipboard is sent as one block, so only the per-line delay is unavailable.
+  clipboard is sent as one block unless a line delay is set, which sends it
+  line by line without bracketed framing.
 - The **Command window** sends typed text or a saved command to the active
   session, the visible sessions, or every open session, and keeps a local
   history of what was sent.

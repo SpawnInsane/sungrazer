@@ -1134,13 +1134,16 @@ function setConfirmMultilinePaste(value: boolean): void {
 
 function refreshPasteSummary(): void {
   if (!pasteMode || !pasteSession) return;
-  if (pasteSession.terminal.modes.bracketedPasteMode) {
-    pasteSummary.textContent = "The remote application accepts bracketed paste, so the clipboard is sent as one block.";
-    return;
-  }
   const text = pasteText.value;
   const lines = countPasteLines(text);
-  pasteSummary.textContent = `${lines} ${lines === 1 ? "line" : "lines"} · ${text.length} characters. Each line runs when it is received.`;
+  const count = `${lines} ${lines === 1 ? "line" : "lines"} · ${text.length} characters.`;
+  if (!pasteSession.terminal.modes.bracketedPasteMode) {
+    pasteSummary.textContent = `${count} Each line runs when it is received.`;
+    return;
+  }
+  pasteSummary.textContent = pasteDelayEnable.checked
+    ? `${count} The application accepts bracketed paste, so a paced paste is sent line by line without bracketed framing.`
+    : `${count} The application accepts bracketed paste, so the clipboard is sent as one block.`;
 }
 
 function reviewInput(session: Session, text = "", paste = false, commandName?: string) {
@@ -1156,13 +1159,13 @@ function reviewInput(session: Session, text = "", paste = false, commandName?: s
   historyPicker.replaceChildren(new Option("Choose recent input", ""), ...session.inputHistory.map((item, index) =>
     new Option(item.split(/\r?\n/, 1)[0].slice(0, 75) || `Entry ${index + 1}`, String(index)),
   ));
-  // Pacing a paste one line at a time only makes sense while the remote end is
-  // reading raw input; bracketed paste delivers the whole block as one unit.
+  // A paced paste is sent line by line, so it also drops the bracketed framing
+  // an application asked for; the operator can still choose it here.
   pasteOptions.hidden = !paste;
   pasteSummary.hidden = !paste;
   pasteSkipConfirm.checked = false;
   pasteDelayEnable.checked = false;
-  pasteDelayEnable.disabled = paste && session.terminal.modes.bracketedPasteMode;
+  pasteDelayEnable.disabled = false;
   pasteDelay.value = "0";
   pasteDelay.disabled = true;
   refreshPasteSummary();
@@ -1172,6 +1175,7 @@ function reviewInput(session: Session, text = "", paste = false, commandName?: s
 pasteText.addEventListener("input", refreshPasteSummary);
 pasteDelayEnable.addEventListener("change", () => {
   pasteDelay.disabled = !pasteDelayEnable.checked;
+  refreshPasteSummary();
   if (!pasteDelay.disabled) {
     pasteDelay.focus();
     pasteDelay.select();
@@ -1200,7 +1204,9 @@ function applyPaste(session: Session, text: string, delayMs: number): void {
   if (session.state !== "open" || session.removed || !text) return;
   cancelPasteJob(session);
   const chunks = splitPasteLines(text);
-  const delay = session.terminal.modes.bracketedPasteMode ? 0 : clampPasteDelay(delayMs);
+  // A paced paste is written line by line, which also bypasses bracketed paste;
+  // the operator opted into that by setting a delay.
+  const delay = clampPasteDelay(delayMs);
   if (!shouldPacePaste(chunks, delay)) {
     session.terminal.paste(text);
     return;
