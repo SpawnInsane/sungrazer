@@ -10,6 +10,8 @@ export interface TerminalSettings {
   fontSize: number;
   scrollback: number;
   reopenDevices?: boolean;
+  /** Ask before a clipboard paste submits more than one line. Absent means yes. */
+  confirmMultilinePaste?: boolean;
 }
 
 export interface SessionDescriptor {

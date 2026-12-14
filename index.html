@@ -363,6 +363,7 @@
                   <label class="settings-field">Scrollback lines<input id="terminal-scrollback" type="number" min="100" max="128000" required></label>
                 </div>
                 <label class="settings-check"><input type="checkbox" id="reopen-devices"> Reconnect to open saved device tabs on startup</label>
+                <label class="settings-check"><input type="checkbox" id="confirm-multiline-paste" checked> Confirm before a paste runs more than one line</label>
                 <p class="settings-note">Changes apply immediately. A saved device can override these values with its own terminal preferences.</p>
               </div>
             </section>
@@ -644,11 +645,21 @@
       </div></footer>
     </dialog>
     <dialog id="paste-dialog" aria-labelledby="paste-title">
-      <header class="dialog-header"><h2 id="paste-title">Review multiline paste</h2></header>
+      <header class="dialog-header"><h2 id="paste-title">Confirm multi-line paste</h2></header>
       <div class="dialog-fields"><label id="paste-target">Paste into terminal</label>
+        <p id="paste-summary" class="paste-summary" role="status" hidden></p>
         <label id="composer-history-label" hidden>Recent input<select id="composer-history"></select></label>
         <textarea id="paste-text" aria-labelledby="paste-target" rows="8" spellcheck="false"></textarea>
         <label id="remember-input-label" hidden><input id="remember-input" type="checkbox"> Remember this input in this tab</label>
+        <div id="paste-options" class="paste-options" hidden>
+          <label class="checkbox-line"><input type="checkbox" id="paste-skip-confirm"> Do not show this dialog again</label>
+          <div class="paste-delay-row">
+            <label class="checkbox-line"><input type="checkbox" id="paste-delay-enable"> Override line send delay</label>
+            <input id="paste-delay" type="number" min="0" max="60000" step="5" value="0" aria-label="Line send delay in milliseconds" disabled>
+            <span class="paste-delay-unit">ms per line</span>
+          </div>
+          <p class="hint">With a delay the clipboard is sent one line at a time, so a slow or busy console keeps up. Press any key to stop a paced paste.</p>
+        </div>
       </div>
       <footer class="dialog-footer"><div class="dialog-actions">
         <button type="button" class="button secondary" data-dismiss="paste-dialog">Cancel</button>

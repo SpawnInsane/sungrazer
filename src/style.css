@@ -862,6 +862,16 @@ dialog::backdrop { background: #060b14b8; }
 .dialog-fields .checkbox-line input { width: auto; min-height: 0; }
 .dialog-fields code, .hint code { font-family: ui-monospace, monospace; font-size: 12px; color: #cfe2f5; }
 .hint { color: var(--muted); font-size: 12px; }
+.paste-summary { margin: 0; color: var(--muted); font-size: 12px; }
+#paste-dialog #paste-text { max-height: 30vh; }
+#paste-dialog[open] { display: flex; flex-direction: column; }
+#paste-dialog .dialog-fields { min-height: 0; overflow-y: auto; }
+#paste-dialog .dialog-header, #paste-dialog .dialog-footer { flex: none; }
+.paste-options { display: grid; gap: 8px; }
+.paste-options .hint { margin: 0; }
+.paste-delay-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.paste-delay-row #paste-delay { width: 96px; min-height: 33px; margin-top: 0; }
+.paste-delay-unit { color: var(--muted); font-size: 12px; }
 .sr-only {
   position: absolute;
   width: 1px;

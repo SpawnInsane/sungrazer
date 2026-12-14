@@ -25,6 +25,7 @@ import versionInfo from "./version.json";
 import { buildIssueUrl, detectPlatform, type FeedbackKind } from "./feedback";
 import { bindKnownHosts } from "./known-hosts";
 import { bindSettingsWindow } from "./settings-window";
+import { clampPasteDelay, countPasteLines, hasLineBreak, shouldPacePaste, splitPasteLines } from "./paste";
 import { defaultLogSettings } from "./desktop";
 import type { LogSettings } from "./desktop";
 import { protocolInfo } from "./protocols";
@@ -86,10 +87,17 @@ async function loadSshCapabilities(): Promise<SshCapabilities | null> {
 }
 let libraryError = "";
 let layout: Layout = "tabs";
-let settings = readStored<TerminalSettings>(keys.settings, { theme: "dark", fontSize: 14, scrollback: 5000 });
+let settings = readStored<TerminalSettings>(keys.settings, { theme: "dark", fontSize: 14, scrollback: 5000, confirmMultilinePaste: true });
 let snapshots = readStored<Snapshot[]>(keys.snapshots, []);
 
 type SessionState = "starting" | "open" | "stopping" | "ended";
+
+/** A clipboard paste that is being sent one line at a time. */
+interface PasteJob {
+  cancelled: boolean;
+  timer: number;
+}
+
 interface Session extends SessionDescriptor {
   pane: HTMLElement;
   originalName: string;
@@ -115,6 +123,7 @@ interface Session extends SessionDescriptor {
   highlight: Highlighter;
   logonRunner: LogonRunner | null;
   pendingInitial: (() => void) | null;
+  pasteJob: PasteJob | null;
   decoder: TextDecoder;
 }
 const sessions: Session[] = [];
@@ -885,7 +894,7 @@ function openSession(endpoint: Endpoint | null, name: string, kind: SessionKind 
     profileId: endpoint && "id" in endpoint && typeof endpoint.id === "string" ? endpoint.id : null,
     usingVault: useVault && Boolean(endpoint?.credentialId),
     highlight: createHighlighter(() => keywords.rules()),
-    logonRunner: null, pendingInitial: null, decoder: new TextDecoder(),
+    logonRunner: null, pendingInitial: null, pasteJob: null, decoder: new TextDecoder(),
   };
   paneLabel.addEventListener("click", () => selectSession(session));
   bindContextMenu(paneLabel, paneLabel, (event, anchor) => showSessionMenu(event, anchor, session));
@@ -905,7 +914,12 @@ function openSession(endpoint: Endpoint | null, name: string, kind: SessionKind 
   terminal.open(surface);
   fitTerminals(true);
   if (!findBar.hidden) findInTerminal();
-  terminal.onData((text) => queueInput(session, new TextEncoder().encode(text)));
+  terminal.onData((text) => {
+    // Typing abandons a paced paste, so a long multiline paste can always be
+    // stopped from the keyboard.
+    cancelPasteJob(session);
+    queueInput(session, new TextEncoder().encode(text));
+  });
   terminal.onBinary((text) => queueInput(session, Uint8Array.from(text, (byte) => byte.charCodeAt(0))));
   terminal.onResize((size) => {
     if (session.id && !session.removed) {
@@ -989,6 +1003,7 @@ function endSession(session: Session, detail: string) {
   session.logonRunner?.cancel();
   session.logonRunner = null;
   session.pendingInitial = null;
+  cancelPasteJob(session);
   session.detail = detail;
   session.terminal.writeln(`\r\n[Sungrazer SSH] ${detail}`);
   renderSessions();
@@ -1014,6 +1029,7 @@ async function disconnect(session: Session) {
 async function removeSession(session: Session) {
   if (session.removed) return;
   session.removed = true;
+  cancelPasteJob(session);
   selectedSessions.delete(session);
   const index = sessions.indexOf(session);
   sessions.splice(index, 1);
@@ -1095,11 +1111,43 @@ const pasteDialog = element<HTMLDialogElement>("paste-dialog");
 const pasteText = element<HTMLTextAreaElement>("paste-text");
 const historyPicker = element<HTMLSelectElement>("composer-history");
 const rememberInput = element<HTMLInputElement>("remember-input");
+const pasteSummary = element("paste-summary");
+const pasteOptions = element("paste-options");
+const pasteSkipConfirm = element<HTMLInputElement>("paste-skip-confirm");
+const pasteDelayEnable = element<HTMLInputElement>("paste-delay-enable");
+const pasteDelay = element<HTMLInputElement>("paste-delay");
 let pasteSession: Session | null = null;
+let pasteMode = false;
+
+/** Multiline pastes are confirmed unless the operator turned the prompt off. */
+function confirmMultilinePaste(): boolean {
+  return settings.confirmMultilinePaste !== false;
+}
+
+function setConfirmMultilinePaste(value: boolean): void {
+  if (confirmMultilinePaste() === value) return;
+  settings = { ...settings, confirmMultilinePaste: value };
+  localStorage.setItem(keys.settings, JSON.stringify(settings));
+  const toggle = element<HTMLInputElement>("confirm-multiline-paste");
+  if (toggle) toggle.checked = value;
+}
+
+function refreshPasteSummary(): void {
+  if (!pasteMode || !pasteSession) return;
+  if (pasteSession.terminal.modes.bracketedPasteMode) {
+    pasteSummary.textContent = "The remote application accepts bracketed paste, so the clipboard is sent as one block.";
+    return;
+  }
+  const text = pasteText.value;
+  const lines = countPasteLines(text);
+  pasteSummary.textContent = `${lines} ${lines === 1 ? "line" : "lines"} · ${text.length} characters. Each line runs when it is received.`;
+}
+
 function reviewInput(session: Session, text = "", paste = false, commandName?: string) {
   pasteSession = session;
+  pasteMode = paste;
   pasteText.value = text;
-  element("paste-title").textContent = commandName ? `Review ${commandName}` : paste ? "Review multiline paste" : "Compose terminal input";
+  element("paste-title").textContent = commandName ? `Review ${commandName}` : paste ? "Confirm multi-line paste" : "Compose terminal input";
   element("paste-confirm").textContent = paste ? "Paste" : "Send";
   element("paste-target").textContent = `Target: ${session.name} · ${destination(session)}`;
   rememberInput.checked = false;
@@ -1108,9 +1156,27 @@ function reviewInput(session: Session, text = "", paste = false, commandName?: s
   historyPicker.replaceChildren(new Option("Choose recent input", ""), ...session.inputHistory.map((item, index) =>
     new Option(item.split(/\r?\n/, 1)[0].slice(0, 75) || `Entry ${index + 1}`, String(index)),
   ));
+  // Pacing a paste one line at a time only makes sense while the remote end is
+  // reading raw input; bracketed paste delivers the whole block as one unit.
+  pasteOptions.hidden = !paste;
+  pasteSummary.hidden = !paste;
+  pasteSkipConfirm.checked = false;
+  pasteDelayEnable.checked = false;
+  pasteDelayEnable.disabled = paste && session.terminal.modes.bracketedPasteMode;
+  pasteDelay.value = "0";
+  pasteDelay.disabled = true;
+  refreshPasteSummary();
   pasteDialog.showModal();
   pasteText.focus();
 }
+pasteText.addEventListener("input", refreshPasteSummary);
+pasteDelayEnable.addEventListener("change", () => {
+  pasteDelay.disabled = !pasteDelayEnable.checked;
+  if (!pasteDelay.disabled) {
+    pasteDelay.focus();
+    pasteDelay.select();
+  }
+});
 historyPicker.addEventListener("change", () => {
   if (!pasteSession || historyPicker.value === "") return;
   pasteText.value = pasteSession.inputHistory[Number(historyPicker.value)] ?? "";
@@ -1119,10 +1185,62 @@ historyPicker.addEventListener("change", () => {
 element("compose-terminal").addEventListener("click", () => {
   if (active?.state === "open") reviewInput(active);
 });
+
+function cancelPasteJob(session: Session): void {
+  const job = session.pasteJob;
+  if (!job) return;
+  session.pasteJob = null;
+  job.cancelled = true;
+  if (job.timer) window.clearTimeout(job.timer);
+  job.timer = 0;
+}
+
+/** Send clipboard text, one line per timer tick once a delay is set. */
+function applyPaste(session: Session, text: string, delayMs: number): void {
+  if (session.state !== "open" || session.removed || !text) return;
+  cancelPasteJob(session);
+  const chunks = splitPasteLines(text);
+  const delay = session.terminal.modes.bracketedPasteMode ? 0 : clampPasteDelay(delayMs);
+  if (!shouldPacePaste(chunks, delay)) {
+    session.terminal.paste(text);
+    return;
+  }
+  const job: PasteJob = { cancelled: false, timer: 0 };
+  const encoder = new TextEncoder();
+  const finish = () => {
+    if (job.timer) window.clearTimeout(job.timer);
+    job.timer = 0;
+    if (session.pasteJob === job) session.pasteJob = null;
+  };
+  const step = () => {
+    job.timer = 0;
+    if (job.cancelled || session.removed || session.state !== "open") {
+      finish();
+      return;
+    }
+    const line = chunks.shift();
+    if (line === undefined) {
+      finish();
+      return;
+    }
+    queueInput(session, encoder.encode(line));
+    if (!chunks.length) {
+      finish();
+      return;
+    }
+    job.timer = window.setTimeout(step, delay);
+  };
+  session.pasteJob = job;
+  step();
+}
+
 panes.addEventListener("paste", (event) => {
   const text = event.clipboardData?.getData("text") ?? "";
   const session = sessions.find((entry) => event.target instanceof Node && entry.pane.contains(event.target));
-  if (!session || session.state !== "open" || !/[\r\n]/.test(text)) return;
+  if (!session || session.state !== "open" || !hasLineBreak(text)) return;
+  // Bracketed paste mode and a disabled prompt both fall through to xterm,
+  // which wraps the text and normalises the line endings itself.
+  if (session.terminal.modes.bracketedPasteMode || !confirmMultilinePaste()) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   reviewInput(session, text, true);
@@ -1131,18 +1249,27 @@ element("paste-confirm").addEventListener("click", () => {
   const session = pasteSession;
   const text = pasteText.value;
   const remember = rememberInput.checked;
+  const paste = pasteMode;
+  const skipPrompt = paste && pasteSkipConfirm.checked;
+  const delay = paste && pasteDelayEnable.checked ? clampPasteDelay(pasteDelay.valueAsNumber) : 0;
   pasteDialog.close();
   if (session?.state === "open" && !session.removed) {
     if (remember && text.trim()) {
       session.inputHistory = [text, ...session.inputHistory.filter((entry) => entry !== text)].slice(0, 30);
     }
-    session.terminal.paste(text);
+    if (paste) {
+      if (skipPrompt) setConfirmMultilinePaste(false);
+      applyPaste(session, text, delay);
+    } else {
+      session.terminal.paste(text);
+    }
     session.terminal.focus();
   }
 });
 pasteDialog.addEventListener("close", () => {
   pasteText.value = "";
   pasteSession = null;
+  pasteMode = false;
 });
 
 const renameTabDialog = element<HTMLDialogElement>("rename-tab-dialog");
@@ -1248,6 +1375,8 @@ function showTerminalMenu(event: MouseEvent | KeyboardEvent, anchor: HTMLElement
         assertSessionReady(session);
         const text = await navigator.clipboard.readText();
         assertSessionReady(session);
+        // A menu paste always shows its destination, whatever the keyboard
+        // paste preference says.
         if (text) reviewInput(session, text, true);
       } },
       { label: "Select all output", run: () => {
@@ -1938,6 +2067,7 @@ const selectedTheme = element<HTMLSelectElement>("terminal-theme");
 const fontSize = element<HTMLInputElement>("terminal-font-size");
 const scrollback = element<HTMLInputElement>("terminal-scrollback");
 const reopenDevices = element<HTMLInputElement>("reopen-devices");
+const confirmPaste = element<HTMLInputElement>("confirm-multiline-paste");
 
 function clampSetting(value: number, fallback: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return fallback;
@@ -1949,6 +2079,7 @@ function refreshTerminalSettings(): void {
   fontSize.value = String(settings.fontSize);
   scrollback.value = String(settings.scrollback);
   reopenDevices.checked = Boolean(settings.reopenDevices);
+  confirmPaste.checked = confirmMultilinePaste();
 }
 
 function applyTerminalSettings(): void {
@@ -1957,6 +2088,7 @@ function applyTerminalSettings(): void {
     fontSize: clampSetting(fontSize.valueAsNumber, settings.fontSize, 10, 32),
     scrollback: clampSetting(scrollback.valueAsNumber, settings.scrollback, 100, 128000),
     reopenDevices: reopenDevices.checked,
+    confirmMultilinePaste: confirmPaste.checked,
   };
   fontSize.value = String(settings.fontSize);
   scrollback.value = String(settings.scrollback);
@@ -1967,7 +2099,7 @@ function applyTerminalSettings(): void {
 }
 
 // Terminal settings apply as soon as each control changes; there is no Apply button.
-for (const input of [selectedTheme, fontSize, scrollback, reopenDevices]) {
+for (const input of [selectedTheme, fontSize, scrollback, reopenDevices, confirmPaste]) {
   input.addEventListener("change", applyTerminalSettings);
 }
 
